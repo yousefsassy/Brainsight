@@ -1,0 +1,64 @@
+{
+  "cpu": "AMD64 Family 25 Model 33 Stepping 2, AuthenticAMD",
+  "torch": "2.14.1+cu130",
+  "cache_load_s": 0.85,
+  "memory_gib_before_after_cache_load": [
+    {
+      "system_used": 17.98
+    },
+    {
+      "system_used": 18.98
+    }
+  ],
+  "eval_samples_per_s_single_process": 2122.9,
+  "train_loader": [
+    {
+      "batch_size": 16,
+      "num_workers": 0,
+      "first_batch_s": 0.35,
+      "train_epoch_s_excl_first": 6.46,
+      "samples_per_s": 417.5,
+      "system_ram_delta_gib": 0.8
+    },
+    {
+      "batch_size": 16,
+      "num_workers": 2,
+      "first_batch_s": 9.81,
+      "train_epoch_s_excl_first": 5.2,
+      "samples_per_s": 518.6,
+      "system_ram_delta_gib": 1.51
+    },
+    {
+      "batch_size": 16,
+      "num_workers": 4,
+      "first_batch_s": 19.42,
+      "train_epoch_s_excl_first": 2.96,
+      "samples_per_s": 912.3,
+      "system_ram_delta_gib": 2.47
+    },
+    {
+      "batch_size": 32,
+      "num_workers": 0,
+      "first_batch_s": 0.27,
+      "train_epoch_s_excl_first": 6.7,
+      "samples_per_s": 400.5,
+      "system_ram_delta_gib": 0.79
+    },
+    {
+      "batch_size": 32,
+      "num_workers": 2,
+      "first_batch_s": 9.96,
+      "train_epoch_s_excl_first": 5.29,
+      "samples_per_s": 506.9,
+      "system_ram_delta_gib": 1.6
+    },
+    {
+      "batch_size": 32,
+      "num_workers": 4,
+      "first_batch_s": 19.55,
+      "train_epoch_s_excl_first": 2.93,
+      "samples_per_s": 914.0,
+      "system_ram_delta_gib": 2.55
+    }
+  ]
+}

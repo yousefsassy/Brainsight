@@ -2,12 +2,12 @@
 
 Dataset files never enter Git. Location is overridable with `BRAINSIGHT_DATA_DIR`.
 
-Planned layout (created by the M1 acquisition step, not yet present):
+Layout (created by `uv run python scripts/prepare_data.py`):
 
 ```
 data/
-├── raw/          # KaggleHub download of mateuszbuda/lgg-mri-segmentation, version 2 (~714 MB archive)
-└── cache/        # optional preprocessed arrays derived from raw/ (reproducible, safe to delete)
+├── raw/          # KaggleHub download of mateuszbuda/lgg-mri-segmentation, version 2 (~2.2 GB extracted)
+└── cache/        # lgg_v2_slices.npz (verified uint8 arrays, 1.03 GB) + m1_preprocessing.png; safe to delete
 ```
 
 The patient partition is **not** stored here: it is versioned in

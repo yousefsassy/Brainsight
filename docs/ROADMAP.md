@@ -5,8 +5,8 @@ the previous one is accepted and explicitly authorized.
 
 | Milestone | Scope | Status | Acceptance evidence |
 |---|---|---|---|
-| **M0** Foundation | Environment, audit, repo, docs, smoke tests | **Done — awaiting review** | This repository at the M0 commit; tests pass |
-| M1 Data pipeline | Acquisition (pinned v2), pairing, dedup, structural checks, frozen-split loading, preprocessing, augmentation, Dataset/DataLoaders, RAM cache; re-verify all D2 statistics; investigate missed patients, channel replacement, TIFF spacing tags, license; resolve N-06 | Not started | Recomputed counts and fingerprint `915dfeba…` match D2; tests for pairing, split, transforms, geometry, loader reproducibility |
+| **M0** Foundation | Environment, audit, repo, docs, smoke tests | **Accepted** | This repository at the M0 commit; tests pass |
+| M1 Data pipeline | Acquisition (pinned v2), pairing, dedup, structural checks, frozen-split loading, preprocessing, augmentation, Dataset/DataLoaders, RAM cache; re-verify all D2 statistics; investigate missed patients, channel replacement, TIFF spacing tags, license; resolve N-06 | **Done — awaiting review** | Recomputed counts and fingerprint `915dfeba…` match D2; tests for pairing, split, transforms, geometry, loader reproducibility |
 | M2 Baselines | A1 and A2 as tested modules; shape/param tests | Not started | A1 params = 7,763,041; forward/backward tests |
 | M3 Advanced models | Transformer bottleneck, A3, A4, A5 | Not started | Shape, param, γ = 0 equivalence and gradient tests |
 | M4 Training infrastructure | Config files, train loop, losses (D-011 pilot), schedule, early stopping, checkpoints, run directories, timing/memory logging | Not started | Short smoke training run on real data; resume/reload test |

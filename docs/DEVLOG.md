@@ -3,6 +3,24 @@
 Newest first. One entry per working session: what changed, evidence, open items. Results are never
 written here before they exist in saved run outputs.
 
+## 2026-12-13 — M1 data pipeline (Claude Code)
+
+**Done**
+- Downloaded pinned v2 anonymously with KaggleHub into `data/raw/`; recomputed the D2 content
+  fingerprint `915dfeba…` exactly; every D2 count and statistic reproduced (DATASET_SPECIFICATION.md §5–6).
+- License verified: CC BY-NC-SA 4.0 (Kaggle API metadata). Channel order confirmed from the README.
+- Integrity: 0 conflicting copies, 0 identical images across keys/patients/subsets, 0 all-black images,
+  masks strictly {0,255}, no spatial calibration tags, partition disjoint and exhaustive (77/17/16).
+- Channel substitution measured: 6 FLAIR-only patients, 4 post-contrast missing.
+- Missed validation patients: darkest FLAIR volumes, outside the training range; motivates D-015.
+- `brainsight.data`: pairing, dedup, fingerprint, split loading, verified `.npz` RAM cache,
+  `LGGSliceDataset` (synchronized flip/rotate/zoom, label recomputed after geometry), seeded loaders.
+- 16 new tests (synthetic + real-data); loader benchmark and preprocessing figure (kept local, D-016).
+
+**Open**
+- Team: review D-015 (normalization default) and D-017 (loader defaults).
+- Optional M4 pilot: A1 with `unit` vs `slice_zscore` on validation only.
+
 ## 2026-12-13 — M0 foundation (Claude Code)
 
 **Done**

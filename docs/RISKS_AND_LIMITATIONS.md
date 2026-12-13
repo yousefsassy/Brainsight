@@ -10,7 +10,8 @@ Likelihood / impact: H, M, L. Owner "team" means a human decision is needed.
 | K-02 | Validation noise (17 patients; D2 val Dice moved 0.646 → 0.513 in one epoch) makes selection unstable | H | M | 3 seeds, patient-level metric, early-stopping patience, report seed spread |
 | K-03 | Overfitting of the larger hybrids | M | M | Dropout, weight decay, augmentation, γ = 0 start, early stopping |
 | K-04 | 16 test patients give low statistical power | H | M | Bootstrap CIs, paired tests, avoid significance claims; per-patient plots |
-| K-05 | Under-segmentation / total misses (2 of 17 validation patients in D2) | M | H | Investigate in M1 (intensity, missing sequences); loss pilot D-011 |
+| K-05 | Under-segmentation / total misses (2 of 17 validation patients in D2) | M | H | M1: both are the darkest FLAIR volumes (outside training range), sequences complete, lesions typical → per-slice z-score (D-015); loss pilot D-011 |
+| K-05b | Two test patients (`TCGA_FG_6688`, `TCGA_DU_7300`) are darker than every training patient: test results may depend on intensity normalization | M | M | D-015 applied identically to all models; report per-patient test Dice |
 | K-06 | Scope: 5 architectures + quantification + uncertainty + LLM + app | H | H | Minimum scope first (A1, A2, A4 → app with template report); A3, A5, LLM report, then MC dropout only after minimum scope is complete (ROADMAP tiers) |
 | K-07 | GPU budget overrun | L | M | Measured ≈ 21 s/epoch compute for A1; full scope ≈ 7–25 GPU h; Colab fallback |
 | K-08 | Missing requirement details (report template, spec §3–4, deadlines) | M | H | Team obtains them (REQUIREMENTS.md G-1…G-6) before M9 planning |

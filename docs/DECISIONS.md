@@ -15,11 +15,14 @@ pending unless also APPROVED), **PROPOSED** (awaiting review), **OPEN** (needs i
 | D-007 | Experiment configs as TOML read with the standard-library `tomllib`; resolved configs saved as JSON | PROPOSED | M4 |
 | D-008 | Transformer bottleneck details: pre-norm layers, residual fusion with learnable γ initialized to 0 | PROPOSED | M3 |
 | D-009 | Original notebook stored unmodified in `references/deliverable2/` (SHA-256 recorded) | IMPLEMENTED | M0 |
-| D-010 | Cache the cleaned dataset in RAM as uint8 arrays (~1.03 GB); consider tensor-based augmentation. Any change to augmentation numerics vs D2's PIL implementation must be documented | PROPOSED | M1 |
+| D-010 | Cache the cleaned dataset as one uint8 `.npz` (1.03 GB) loaded into RAM as torch tensors (shared, not copied, with spawned workers); augmentation with `affine_grid`/`grid_sample` (same operations as D2's PIL, slightly different interpolation numerics) | IMPLEMENTED | M1 |
 | D-011 | Dice-loss formulation (per-slice with smoothing, as D2, vs batch-level) decided by a short A1 validation pilot | OPEN | M4 |
 | D-012 | First commit pushed directly to `main` because the remote was empty (no base branch for a PR); later milestones use branches + PRs unless the team prefers otherwise | IMPLEMENTED | M0 |
 | D-013 | Attention-gate gating signal from the coarser decoder level (Oktay et al.) | PROPOSED | M2 |
 | D-014 | 3 seeds (42, 43, 44) per architecture in scope | PROPOSED | M5 |
+| D-015 | Default input normalization `slice_zscore` (per-slice, per-channel, stats from own nonzero pixels) instead of D2's fixed /255; `unit` kept as an option. Interprets professor note N-06 | PROPOSED | M1 |
+| D-016 | Preprocessing figure and any dataset-derived images stay local (`data/cache/`), not in the public repo; only aggregate statistics are committed | IMPLEMENTED | M1 |
+| D-017 | Loader defaults for the RTX 3060 / Windows: batch 16, `num_workers=2` for train (persistent), 0 for validation/test | PROPOSED | M1 |
 
 ## Rationale notes
 
@@ -42,6 +45,21 @@ so any change is learned, not imposed by initialization. Neither changes the app
 
 **D-011.** See NOTEBOOK_AUDIT.md W-04: per-slice Dice with smoothing 1 strongly penalizes any predicted
 mass on empty slices (65 % of slices), which may cause under-segmentation. This is a hypothesis.
+
+**D-015.** Evidence in DATASET_SPECIFICATION.md §8: the two validation patients D2 missed are the
+darkest FLAIR volumes in the dataset, outside the training range, with normal lesion contrast; two test
+patients are also below the training range. Per-slice standardization uses no cross-sample or label
+information, so it is valid for validation/test and for single-slice inference in the app. It changes
+D2's preprocessing, so D2 numbers are not directly comparable; all A1–A5 runs use the same setting.
+Untested on a model: if time allows, an A1 validation pilot (`unit` vs `slice_zscore`) in M4 confirms it.
+
+**D-016.** CC BY-NC-SA 4.0 permits publishing derived figures with attribution under the same license,
+but keeping images out of the repository avoids mixing licenses with the code. Reversible.
+
+**D-017.** Measured (`docs/evidence/m1_loader_benchmark.json`): train-epoch loading at 518 samples/s
+with 2 workers vs 418 in-process, ~10 s one-time worker startup, ~0.35 GiB RAM per worker. The M0
+synthetic A1 step ran ≈ 125 img/s, so 2 workers keep the GPU fed with headroom; 4 workers (912/s)
+only matter if a model trains faster than ~400 img/s. Eval preprocessing runs ~2,100 samples/s in-process.
 
 ## Disagreements with the brief (for review)
 

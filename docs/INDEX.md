@@ -4,13 +4,29 @@
 
 | | |
 |---|---|
-| Milestone | **M0 complete — awaiting review.** Do not start M1 without explicit authorization. |
+| Milestone | **M1 complete — awaiting review.** Do not start M2 without explicit authorization. |
 | Last update | 2026-12-13 |
-| Code | `brainsight.reproducibility`, `scripts/check_env.py`, frozen split, 6 tests (all pass) |
-| Data / models / results | None yet. No training has been run in this repository. |
-| Pending team decisions | D-003, D-004, D-006, D-008 (DECISIONS.md); professor questions Q-1…Q-4 (REQUIREMENTS.md §4) |
-| Missing inputs | Report template, spec §3–4, deadlines (REQUIREMENTS.md §6) |
-| Next step | M1 data pipeline, per ROADMAP.md, once authorized |
+| Code | `brainsight.data` (pipeline), `brainsight.reproducibility`, `scripts/prepare_data.py`, `scripts/inspect_pipeline.py`, `scripts/check_env.py`; 22 tests (all pass) |
+| Data | Verified local dataset v2 (fingerprint matches manifest), cache `data/cache/lgg_v2_slices.npz`. Evidence: `docs/evidence/m1_*.json` |
+| Models / results | None yet. No training has been run in this repository. |
+| Pending team decisions | D-015 (z-score normalization default), D-017 (loader defaults), plus D-003, D-004, D-006, D-008 |
+| Next step | M2: implement A1/A2 on top of `brainsight.data` (see handoff below) |
+
+## M2 handoff (data pipeline usage)
+
+```python
+from brainsight.data import PreprocessConfig, build_datasets, build_loaders
+from brainsight.reproducibility import seed_everything
+seed_everything(42)
+datasets = build_datasets(PreprocessConfig())          # loads/creates the verified RAM cache (~1 s)
+loaders = build_loaders(datasets, batch_size=16, num_workers=2, seed=42)
+batch = next(iter(loaders["train"]))  # image (B,3,256,256) f32, mask (B,1,256,256) {0,1},
+                                      # label (B,1), patient_id list[str], slice_index (B,)
+```
+Fresh machine: `uv run python scripts/prepare_data.py` (anonymous download, ~1 min verify + cache).
+Scripts that use `num_workers > 0` on Windows must run under `if __name__ == "__main__":`.
+Patient-level metrics: group by `patient_id`; never feed identifiers to the model. Test loader: final
+evaluation only.
 
 ## Reading order for a new session
 

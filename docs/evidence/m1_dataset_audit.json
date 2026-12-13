@@ -1,0 +1,157 @@
+{
+  "dataset_handle": "mateuszbuda/lgg-mri-segmentation/versions/2",
+  "raw_root": "data\\raw\\datasets\\mateuszbuda\\lgg-mri-segmentation\\versions\\2",
+  "tiff_files": 15716,
+  "raw_pairs": 7858,
+  "unique_pairs": 3929,
+  "copies_removed": 3929,
+  "conflicting_keys": 0,
+  "images_shared_by_keys": 0,
+  "images_shared_across_patients": 0,
+  "fingerprint": "915dfeba2cd581b2c2431bd6be9014a1eb8f5d41a52d072e3a9e868fea17ccd2",
+  "fingerprint_matches_manifest": true,
+  "patients": 110,
+  "slices": 3929,
+  "slices_per_patient": {
+    "min": 20,
+    "median": 33.0,
+    "mean": 35.72,
+    "max": 88
+  },
+  "positive_slices": 1373,
+  "negative_slices": 2556,
+  "positive_percent": 34.95,
+  "fg_percent_all_slices": 1.03,
+  "fg_percent_on_positive": {
+    "p10": 0.48,
+    "p50": 2.3331,
+    "p90": 6.3367,
+    "min": 0.0107,
+    "min_pixels": 7,
+    "max": 12.0987
+  },
+  "patients_without_annotation": 0,
+  "image_shape_dtype": "(3, 256, 256) uint8 (validated on load)",
+  "mask_values": [
+    0,
+    1
+  ],
+  "subsets": {
+    "train": {
+      "patients": 77,
+      "slices": 2714,
+      "positive": 922,
+      "positive_percent": 33.97,
+      "fg_percent": 0.968
+    },
+    "validation": {
+      "patients": 17,
+      "slices": 643,
+      "positive": 247,
+      "positive_percent": 38.41,
+      "fg_percent": 1.23
+    },
+    "test": {
+      "patients": 16,
+      "slices": 572,
+      "positive": 204,
+      "positive_percent": 35.66,
+      "fg_percent": 1.097
+    }
+  },
+  "channel_equal_to_flair": {
+    "pre_all_slices_patients": 6,
+    "pre_some_slices_patients": 6,
+    "post_all_slices_patients": 10,
+    "post_some_slices_patients": 18,
+    "pre_patients": [
+      "TCGA_DU_7013_19860523",
+      "TCGA_FG_A60K_20040224",
+      "TCGA_HT_7877_19980917",
+      "TCGA_HT_8105_19980826",
+      "TCGA_HT_A616_19991226",
+      "TCGA_HT_A61B_19991127"
+    ],
+    "post_patients": [
+      "TCGA_DU_6407_19860514",
+      "TCGA_DU_7013_19860523",
+      "TCGA_DU_7301_19911112",
+      "TCGA_DU_8165_19970205",
+      "TCGA_FG_7634_20000128",
+      "TCGA_FG_A60K_20040224",
+      "TCGA_HT_7877_19980917",
+      "TCGA_HT_8105_19980826",
+      "TCGA_HT_A616_19991226",
+      "TCGA_HT_A61B_19991127"
+    ]
+  },
+  "identical_decoded_images": {
+    "slices": 0,
+    "patients": [],
+    "across_patients": 0,
+    "all_black_slices": 0
+  },
+  "tiff_tag_combinations": [
+    {
+      "tags": [
+        256,
+        257,
+        258,
+        259,
+        262,
+        273,
+        277,
+        278,
+        279,
+        284,
+        339
+      ],
+      "XResolution": "None",
+      "YResolution": "None",
+      "ResUnit": "None",
+      "n": 7858
+    }
+  ],
+  "missed_validation_patients": {
+    "TCGA_HT_A61A_20000127": {
+      "subset": "validation",
+      "slices": 88,
+      "positive_slices": 37,
+      "fg_pixels_total": 54950,
+      "median_fg_percent_on_positive": 2.6398,
+      "max_fg_percent": 3.9246,
+      "pre_eq_flair_all": false,
+      "post_eq_flair_all": false,
+      "flair_brain_mean": 6.1195,
+      "flair_brain_p99": 39.0,
+      "brain_pixels_per_slice": 58832.7614,
+      "lesion_to_brain_ratio": 3.5483,
+      "train_percentile": {
+        "flair_brain_mean": 0.0,
+        "flair_brain_p99": 0.0,
+        "brain_pixels_per_slice": 29.9,
+        "lesion_to_brain_ratio": 50.6
+      }
+    },
+    "TCGA_HT_A5RC_19990831": {
+      "subset": "validation",
+      "slices": 32,
+      "positive_slices": 15,
+      "fg_pixels_total": 17188,
+      "median_fg_percent_on_positive": 2.0691,
+      "max_fg_percent": 3.5141,
+      "pre_eq_flair_all": false,
+      "post_eq_flair_all": false,
+      "flair_brain_mean": 12.5404,
+      "flair_brain_p99": 85.0,
+      "brain_pixels_per_slice": 62028.875,
+      "lesion_to_brain_ratio": 3.3423,
+      "train_percentile": {
+        "flair_brain_mean": 0.0,
+        "flair_brain_p99": 3.9,
+        "brain_pixels_per_slice": 62.3,
+        "lesion_to_brain_ratio": 48.1
+      }
+    }
+  }
+}
