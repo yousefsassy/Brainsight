@@ -11,8 +11,8 @@ the previous one is accepted and explicitly authorized.
 | **M3** Advanced models | Transformer bottleneck, A3, A4, A5 | **Accepted** | Shape, param, γ = 0 equivalence, batch-independence and gradient tests; real-data gradient trace and GPU profile (`docs/evidence/m3_model_profile.json`) |
 | M4 Training infrastructure | Config files, train loop, losses (D-011 pilot), schedule, early stopping, checkpoints, run directories, timing/memory logging | **Done — awaiting review** | `tests/test_training.py`; real-data GPU smoke and resume (`docs/evidence/m4_smoke.json`); pilots (`docs/evidence/m4_pilots.json`) |
 | M5 Experiments | Train in-scope models × 3 seeds; evaluate; single test evaluation; statistics; figures | **Training queue running** (test evaluation needs separate authorization) | Results tables reproducible from saved runs |
-| M6 Quantification & reliability | Mask geometry, quantification metrics, calibration, disagreement, optional MC dropout | Not started | Unit tests on synthetic masks; evaluation tables |
-| M7 Reporting | Findings schema, template report, optional grounded LLM report with consistency checks | Not started | Factual-consistency evaluation; works offline |
+| M6 Quantification & reliability | Mask geometry, quantification metrics, calibration, disagreement, optional MC dropout | **Implemented, runtime tests pending** (D-025); calibration and MC dropout deferred to after M5 | Unit tests on synthetic masks; evaluation tables |
+| M7 Reporting | Findings schema, template report, optional grounded LLM report with consistency checks | **Implemented, runtime tests pending** (D-025); real LLM inference unverified | Factual-consistency evaluation; works offline |
 | M8 Streamlit app | Real inference with released checkpoints | Not started | App runs from a clean checkout following README |
 | M9 Delivery | Final notebook, academic report (template G-2), ZIP, checkpoint release | Not started | Clean-clone reproduction check |
 

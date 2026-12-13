@@ -3,6 +3,41 @@
 Newest first. One entry per working session: what changed, evidence, open items. Results are never
 written here before they exist in saved run outputs.
 
+## 2026-12-13 — M6 quantification + M7 reporting, implemented; runtime checks deferred (Claude Code)
+
+**Done (static only)**
+- `brainsight.inference`: `load_model` (wraps `load_checkpoint`, adds provenance: arch, seed, epoch,
+  checkpoint SHA-256, commit, split, validation pDice, development flag), `list_checkpoints` (finished
+  runs only, JSON metadata), `read_mri_tiff`/`validate_image` (TIFF, RGB, uint8 256×256×3; rejects
+  identical-channel grayscale), `preprocess` (training normalization reused, D-022), `predict`
+  (inference mode, sigmoid, mask = p > 0.5 as in training metrics, A5 probability, attention maps).
+- `brainsight.quantification`: area px², % of image, bbox, centroid, perimeter, equivalent diameter,
+  circularity, 8-connected components (D-023), `compare_masks`, `prediction_agreement` (4 states; never
+  suppresses the mask), RGB visualizations and `summary_figure`.
+- `brainsight.reporting`: findings schema 1.0, deterministic Markdown report, OpenAI-compatible LLM
+  client with de-identified payload, JSON output schema, number/term validation and template fallback
+  (D-024). `scripts/verify_m6_m7.py` for the deferred real-data check.
+- Static checks run: `ruff check .` passes; `ruff format --check` passes for all new files (one
+  pre-existing finding in a Python block of `docs/INDEX.md`); `compileall` passes.
+- Before the incident, one ad-hoc CPU check (command output, not a test): perimeter of a 20×20
+  square = 76.0 (= 4·19), disk r = 40 → 263.8 vs 2πr = 251.3, circularity 0.908, area 5025 vs π·40² =
+  5026.5; single pixel perimeter 0.
+
+**Incident (D-025)**
+- 17:13:28: running the new tests on CPU failed at `import torch` with WinError 1455 (no page file;
+  commit limit = RAM). In the same second the M5 A4 run failed at epoch 31 in a DataLoader worker
+  (WinError 1455); A3 then failed after 1 epoch and the queue aborted (two consecutive failures). The
+  test process most likely pushed commit over the limit. Ollama's tray app held ~4.3 GB commit.
+- 17:21:39: queue relaunched with `-RetryFailed` (user instruction); `train.log`: "resumed
+  a4-hybrid_unet__main__s42 at epoch 30 (best 0.8407)"; epochs 31–34 then logged. A3 (last.pt at
+  epoch 1) is queued for retry after A4. Runs started after this commit record it as their commit;
+  `src/brainsight/training/` and `configs/` are unchanged since b4d1ec4.
+  All earlier checkpoints, logs and configs untouched.
+
+**Not verified yet**: every new test file (written, never executed), preprocessing parity on real data,
+CPU reproduction of validation metrics, end-to-end report from a genuine checkpoint, A5 agreement on
+real data, real LLM inference. Checklist in INDEX.md.
+
 ## 2026-12-13 — M4 training infrastructure, pilots, M5 launch (Claude Code)
 
 **Done**

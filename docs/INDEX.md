@@ -4,13 +4,31 @@
 
 | | |
 |---|---|
-| Milestone | **M4 complete — awaiting review; M5 training queue launched** (Prompt #002C). M0–M3 accepted. Test evaluation needs separate authorization. |
-| Last update | 2026-12-13 |
-| Code | `brainsight.data`, `brainsight.models` (A1–A5), `brainsight.training` (losses, metrics, engine, queue, CLI), `brainsight.reproducibility`; scripts `launch_queue.ps1`, `summarize_runs`, `verify_checkpoint`, `prepare_data`, `inspect_pipeline`, `profile_models`, `check_env`; 75 tests pass |
+| Milestone | **M6 + M7 implemented, runtime verification pending** (Prompt #003A / #003A-R1, D-025). M5 queue running (relaunched with `-RetryFailed` after two memory failures). M0–M4 accepted. Test evaluation needs separate authorization. |
+| Last update | 2026-12-13 (M6/M7 session) |
+| Code | `brainsight.data`, `.models` (A1–A5), `.training`, `.inference`, `.quantification`, `.reporting`, `.reproducibility`; scripts incl. `verify_m6_m7.py`; 75 tests pass (M4); M6/M7 tests written, **not yet run** |
 | Data | Verified dataset v2, cache `data/cache/lgg_v2_slices.npz`. Evidence: `docs/evidence/m1_*.json` |
 | Models / results | Frozen M5 config D-020 (`configs/train/m5_main.toml`). Pilots (validation only): `docs/evidence/m4_pilots.json`. M5 runs in `runs/` (git-ignored); no test-set numbers exist. |
-| Pending team decisions | Review D-020 (pilot selection), D-021 (execution); D-004 |
-| Next step | App development in a separate session while M5 trains; then M5 evaluation (validation summaries), then authorized test evaluation |
+| Pending team decisions | Review D-020/D-021 (M4), D-022–D-025 (M6/M7); D-004 |
+| Next step | After the M5 queue finishes: run the deferred M6/M7 verification below, then Prompt #003B (Streamlit, M8) |
+
+**Memory rule while training runs:** this PC has no page file (commit limit = RAM). Do not import
+PyTorch, run pytest, run inference or start Ollama models while the queue runs (D-025). Check free
+commit without torch: `(Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory/1MB` (GB).
+
+### Deferred M6/M7 verification (run in order once `runs\queue\m5_main_status.json` is not `running`)
+
+1. `uv run pytest tests/test_inference.py tests/test_quantification.py tests/test_reporting.py`
+   (CPU; then the full `uv run pytest`).
+2. `uv run python scripts/verify_m6_m7.py --json docs/evidence/m6_m7_integration.json`: TIFF reader vs
+   cache, preprocessing parity on every validation slice, CPU recomputation of the checkpoint's
+   validation metrics, end-to-end report (outputs in git-ignored `data/reports/`). Re-run with
+   `--checkpoint <A5 best.pt>` for a real classifier-agreement check.
+3. Real LLM: set `BRAINSIGHT_LLM_BASE_URL=http://127.0.0.1:11434/v1`, `BRAINSIGHT_LLM_MODEL=qwen3:8b`
+   in `.env`, then `uv run --env-file .env python scripts/verify_m6_m7.py --llm`; record `report_mode`
+   and any `validation_errors`. Until then real LLM inference is **unverified**.
+4. Adjust `input_warnings` (5 % zero-background threshold) if the validation statistics in step 2
+   contradict it.
 
 ## M5 queue operations (PowerShell, repository root)
 
@@ -28,18 +46,28 @@ uv run python scripts/summarize_runs.py "*__main__s42"             # validation 
 - Hard stop (loses ≤ 1 epoch): `taskkill /PID <pid from status> /T /F`, then relaunch to resume.
 - Do not edit `src/brainsight/training/` or `configs/*/m5_main.toml` while the queue runs.
 
-## App / notebook handoff
+## App / notebook handoff (M8 Streamlit contract)
 
 ```python
-from brainsight.training import load_checkpoint
-model, ckpt = load_checkpoint("runs/<dir>/best.pt", "cuda")  # eval mode, rebuilt from saved config
-ckpt["preprocess"]       # PreprocessConfig fields (normalization "slice_zscore") for inference input
-ckpt["metrics"]          # validation metrics of the selected epoch; ckpt["train_config"], ckpt["git"]
-out = model(x)           # x (B, 3, 256, 256) normalized like LGGSliceDataset; out.seg_logits raw logits
+from brainsight.inference import list_checkpoints, load_model, read_mri_tiff, predict
+from brainsight.quantification import measure_mask, summary_figure, overlay, contour, heatmap
+from brainsight.reporting import build_findings, generate_report, save_report, findings_json
+
+rows = list_checkpoints()                    # finished runs only: arch, seed, epoch, val pDice, dev flag
+loaded = load_model(rows[0]["path"])         # CPU, eval mode, preprocessing + provenance from checkpoint
+image = read_mri_tiff(uploaded_file)         # uint8 (256,256,3) [pre, FLAIR, post]; else UnsupportedImageError
+pred = predict(loaded, image, attention=loaded.provenance["has_attention"])  # threshold 0.5 (p > 0.5)
+m = measure_mask(pred.mask)                  # px² / px / % of image, bbox, centroid, components
+fig = summary_figure(pred, m)                # or overlay(image, pred.mask), contour(...), heatmap(pred.probability)
+findings = build_findings(pred, m, source_name=uploaded_name)   # agreement: findings["agreement"]["state"]
+report = generate_report(findings)           # .mode "template" | "llm", .text Markdown, .fallback_reason
+save_report(report, findings, out_dir)       # report.md + findings.json (patient-derived: never commit)
 ```
-- Use `LGGSliceDataset._normalize` logic (per-slice z-score on nonzero pixels) for app inputs; threshold
-  0.5 on `sigmoid(seg_logits)`. A5 also returns `out.cls_logits`. Outputs are not diagnoses.
-- Until M5 checkpoints exist, `runs/m4_smoke/A1/best.pt` (2 epochs) works for wiring tests only.
+- `read_mri_tiff` accepts a path or file-like object (PIL). PNG/JPEG, grayscale and wrong sizes are
+  rejected; `pred.warnings` carries soft warnings (non-MRI-like background, development checkpoint).
+- Show `report.mode` prominently: an LLM narrative is labelled in the report itself; the template is
+  the offline default. Outputs are not diagnoses; probabilities are raw and uncalibrated.
+- `runs/m4_smoke/A1/best.pt` is a development checkpoint (flagged in provenance and report).
 
 ## Reading order for a new session
 

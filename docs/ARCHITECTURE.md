@@ -201,9 +201,10 @@ src/brainsight/
 │                          ClassificationHead), network.py (ModelConfig, BrainSightUNet,
 │                          build_model)                                    (M2–M3, exists)
 ├── training/              losses, train loop, checkpoints, config loading        (M4)
+├── inference/             checkpoint loading, validated TIFF input, predict()     (M6, exists)
 ├── evaluation/            metrics, distances, statistics                         (M5)
-├── quantification/        mask geometry                                          (M6)
-└── reporting/             findings schema, template and LLM reports              (M7)
+├── quantification/        mask geometry, agreement, visualizations               (M6, exists)
+└── reporting/             findings schema, template and LLM reports              (M7, exists)
 scripts/   command-line entry points (check_env, prepare_data, inspect_pipeline, profile_models)
 configs/   experiment configs (M4) and frozen splits (exists)
 app/       Streamlit application (M8)
