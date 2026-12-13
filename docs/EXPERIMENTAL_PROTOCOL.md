@@ -32,7 +32,7 @@ computed on validation or test may feed preprocessing, normalization or size-str
 Without A3 the 2 × 2 design is incomplete and the interaction cannot be estimated. A3 shares all code
 with A4, so its marginal cost is GPU time only (≈ 17–42 min per seed, §8).
 
-## 3. Controlled training configuration (PROPOSED)
+## 3. Controlled training configuration (FIXED for M5: D-020, `configs/train/m5_main.toml`)
 
 Identical for every architecture: split, preprocessing, augmentation, loss, optimizer, schedule, epoch
 budget, early-stopping rule, batch size, precision, seeds, selection rule.
@@ -41,13 +41,14 @@ budget, early-stopping rule, batch size, precision, seeds, selection rule.
 |---|---|---|
 | Initialization | PyTorch defaults (random), no pretrained weights | R-01 |
 | Optimizer | AdamW, lr 1e-4, weight decay 0.01 | as Deliverable 2 |
-| Loss | 0.5 · BCEWithLogits + 0.5 · soft Dice | Dice formulation open: per-slice (D2) vs batch-level (W-04); decide with a short A1 validation pilot in M4 |
+| Loss | 0.5 · BCEWithLogits + 0.5 · batch-pooled soft Dice (smooth 1), float32; A5 adds 0.3 · BCEWithLogits(cls) | D-011/D-020: A1 validation pilot; λ = 0.3 fixed a priori, no grid |
+| Normalization | `slice_zscore` | D-015 confirmed by the same pilot |
 | Schedule | ReduceLROnPlateau on validation patient Dice, factor 0.5, patience 5 | |
-| Epochs | max 100, early stopping patience 15 on validation patient Dice | |
+| Epochs | max 100, early stopping patience 15 on validation patient Dice | same budget for every run; no run shortened for poor early scores |
 | Batch size | 16 | measured (M3): A1–A5 peak ≤ 1.73 GiB allocated, loader keeps up |
 | Precision | bf16 autocast on RTX 3060 (native); fp16 + GradScaler on T4 | |
 | Determinism | cuDNN deterministic on | measured cost 1–3 % |
-| Seeds | 42, 43, 44 for every architecture in scope | report mean ± SD |
+| Seeds | 42, 43, 44 for every architecture in scope | report mean ± SD; pilots used 41 |
 | Data loading | dataset cached in RAM (~1.03 GB uint8) | D-010 |
 
 Seed strategy: one integer seed per run passed to `brainsight.reproducibility.seed_everything`, plus
@@ -56,7 +57,7 @@ versions; runs are reproducible on the same machine and software, not bit-identi
 
 ## 4. Model selection and thresholds
 
-- **Primary selection metric (PROPOSED, D-006):** validation **patient macro-Dice** at threshold 0.5;
+- **Primary selection metric (FIXED, D-006):** validation **patient macro-Dice** at threshold 0.5;
   ties → earlier epoch. (Deliverable 2 used global Dice.)
 - **Primary reporting threshold:** 0.5, fixed a priori.
 - **Secondary:** threshold tuned on validation (grid 0.05–0.95, step 0.05, maximizing validation patient
@@ -123,11 +124,23 @@ The test set is evaluated once, after all configurations, thresholds and λ are 
 evaluation script records the commit hash and timestamp. If a bug is found after test evaluation, it is
 fixed, documented in DECISIONS.md, and **all** compared models are re-evaluated together.
 
-## 7. Naming and run artifacts (PROPOSED)
+## 7. Naming and run artifacts (IMPLEMENTED, M4)
 
-- Experiment name: `<arch>-<code-name>__<variant>__s<seed>`, e.g. `a4-hybrid_unet__base__s42`.
-- Run directory: `runs/<YYYYMMDD-HHMMSS>_<experiment-name>/` with `config.json` (resolved config),
-  `env.json`, `git.txt` (commit + dirty flag), `metrics.jsonl` (per epoch), `best.pt`.
+- Experiment name: `<arch>-<code-name>__<variant>__s<seed>`, e.g. `a4-hybrid_unet__main__s42`
+  (variants: `main` = M5, `p1`–`p3` = M4 pilots, `smoke`).
+- Run directory: `runs/<YYYYMMDD-HHMMSS>_<experiment-name>/` (git-ignored) with `config.json`
+  (resolved training, model and preprocessing config, dataset fingerprint, split id and hash),
+  `env.json`, `git.txt` (commit + dirty flag at start and at every resume), `metrics.jsonl` (per epoch:
+  lr, train losses, all validation metrics incl. per-patient Dice, γ for A3–A5, A5 classification
+  metrics, train/validation/epoch seconds, peak GPU memory), `best.pt` (weights + metadata, best
+  validation patient Dice), `last.pt` (full state: optimizer, scheduler, early stopping, RNG and
+  loader-generator state), `summary.json` (status, stop reason, best epoch), `train.log`.
+- Load for the notebook/app: `model, ckpt = brainsight.training.load_checkpoint(path)`;
+  `ckpt["preprocess"]` gives the normalization to use at inference.
+- Resume (`--resume` / queue relaunch) continues from `last.pt`; the config must be identical.
+  Exact only with `num_workers=0` (tested). With persistent workers the augmentation stream and
+  shuffle order after a resume differ from an uninterrupted run (same distribution, fresh worker
+  seeds); `git.txt` records every resume.
 - Published checkpoints: `checkpoints/<experiment-name>__best.pt`, registered below.
 
 ### Artifacts
@@ -149,7 +162,13 @@ metrics) adds ≈ 2.5 s per epoch; early stopping ends runs at 40–100 epochs; 
 | A4 / A5 run | 18–45 min |
 | Minimum scope (A1, A2, A4 × 3 seeds = 9 runs) | ≈ 2.5–6.4 GPU h |
 | Full scope (A1–A5 × 3 seeds = 15 runs) | ≈ 4.3–10.7 GPU h |
-| Pilots (≈ 4 A1 runs for D-011/D-015; A5 λ grid, 3 runs) | ≈ + 2–5 GPU h |
+| Pilots (done: 3 A1 runs × 10 epochs, no λ grid) | 12 min measured (15:55–16:08) |
+
+**Measured in M4** (`docs/evidence/m4_smoke.json`, `m4_pilots.json`, final engine): A1 23.0 s per epoch
+incl. validation (2.0 s) at steady state, first epoch +≈ 6 s for worker start-up; ≤ 1.77 GiB peak
+allocated (A4/A5). A2–A5 were measured only with the first engine version (31–33 s incl. the per-step
+sync); M5 `metrics.jsonl` gives their final per-epoch times. M5 queue budget: 12 GPU h, stop after the
+current run once exceeded.
 
 Local training is feasible (overnight batches). Colab T4 is a fallback, roughly 2–3 × slower
 (assumption, not measured), with session limits.

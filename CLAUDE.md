@@ -22,6 +22,8 @@ Guidance for Claude Code (and any contributor) working in this repository.
 - Never mix slices of one patient across subsets. Augment training data only.
 - Do not change the frozen split, preprocessing, or protocol silently: write a decision record first.
 - All core models are randomly initialized and trained from scratch. Pretrained parts are complementary only.
+- Do not edit `src/brainsight/training/`, `configs/train/m5_main.toml` or `configs/queue/m5_main.toml`
+  while the M5 queue runs (check `status`); runs record the commit they started from.
 - No physical units (mm, cm³) and no left/right claims: the data has no spacing or verified orientation.
 - Never present outputs as diagnoses. The LLM (if any) only rephrases structured findings; the template
   report must always work offline. No images, IDs or clinical metadata go to external services.
@@ -42,6 +44,8 @@ uv run pytest                             # tests (GPU test skips without CUDA)
 uv run ruff check . ; uv run ruff format --check .
 uv run python scripts/check_env.py        # environment report (add --json PATH to save)
 uv run --env-file .env <command>          # use local environment variables
+uv run python -m brainsight.training status            # training queue progress
+powershell -File scripts\launch_queue.ps1 configs\queue\m5_main.toml  # detached queue
 uv export --no-hashes --no-dev --no-emit-project --emit-index-url --format requirements-txt -o requirements.txt
 ```
 After changing dependencies: `uv lock`, re-export `requirements.txt`, commit both.

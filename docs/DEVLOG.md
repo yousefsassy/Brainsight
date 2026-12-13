@@ -3,6 +3,27 @@
 Newest first. One entry per working session: what changed, evidence, open items. Results are never
 written here before they exist in saved run outputs.
 
+## 2026-12-13 — M4 training infrastructure, pilots, M5 launch (Claude Code)
+
+**Done**
+- M2/M3 accepted (D-018, D-019 approved). `brainsight.training`: BCE + soft Dice (per-slice or
+  batch-pooled) in float32 from raw logits, A5 + λ·BCE(cls); validation metrics (patient macro-Dice
+  pooled per patient, global Dice, IoU, precision, recall, specificity, positive-slice Dice, empty-slice
+  FP rate, A5 accuracy/precision/recall/specificity/F1/AUROC); AdamW, ReduceLROnPlateau and early
+  stopping on validation patient Dice; atomic `best.pt`/`last.pt`, resume with RNG and loader state;
+  per-epoch JSONL (times, peak memory, γ); TOML configs; sequential queue + detached launcher (D-021).
+- 17 new tests (75 total pass); real-data GPU smoke of A1–A5 incl. A1 stop/resume
+  (`docs/evidence/m4_smoke.json`); all checkpoints reload and reproduce their logged validation
+  patient Dice exactly (`docs/evidence/m4_checkpoint_reload.json`).
+- Pilots P1–P3 (A1, seed 41, 10 epochs, validation only, 12 min): `slice_zscore` + batch Dice frozen
+  (D-020; table in DECISIONS.md). Selection rule written before the results were read.
+- M5 queue (15 runs, priority order in `configs/queue/m5_main.toml`, 12 h budget) launched detached
+  from the commit that added this entry's code; progress via `python -m brainsight.training status`.
+
+**Open**
+- Team review of D-020/D-021. M5 validation summaries when runs finish; test evaluation only after
+  explicit authorization with frozen checkpoints.
+
 ## 2026-12-13 — M2 + M3 models A1–A5 (Claude Code)
 
 **Done**

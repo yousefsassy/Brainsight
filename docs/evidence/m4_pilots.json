@@ -1,0 +1,159 @@
+{
+  "source": "runs/*/metrics.jsonl (validation only)",
+  "missed": [
+    "TCGA_HT_A5RC_19990831",
+    "TCGA_HT_A61A_20000127"
+  ],
+  "runs": [
+    {
+      "experiment": "a1-unet__p1__s41",
+      "run_dir": "20261213-155552_a1-unet__p1__s41",
+      "normalization": "unit",
+      "dice_mode": "batch",
+      "epochs": 10,
+      "best": {
+        "epoch": 8,
+        "patient_dice": 0.585,
+        "global_dice": 0.6534,
+        "positive_slice_dice": 0.5329,
+        "empty_slice_fp_rate": 0.1136,
+        "recall": 0.6795,
+        "precision": 0.6291,
+        "iou": 0.4852,
+        "missed_patients_dice": {
+          "TCGA_HT_A5RC_19990831": 0.0,
+          "TCGA_HT_A61A_20000127": 0.0
+        }
+      },
+      "last": {
+        "epoch": 10,
+        "patient_dice": 0.5768,
+        "global_dice": 0.6981,
+        "positive_slice_dice": 0.499,
+        "empty_slice_fp_rate": 0.0303,
+        "recall": 0.6324,
+        "precision": 0.779,
+        "iou": 0.5362,
+        "missed_patients_dice": {
+          "TCGA_HT_A5RC_19990831": 0.0,
+          "TCGA_HT_A61A_20000127": 0.0
+        }
+      },
+      "mean_last3_patient_dice": 0.5689,
+      "patient_dice_curve": [
+        0.2291,
+        0.4792,
+        0.5324,
+        0.5695,
+        0.5027,
+        0.5717,
+        0.518,
+        0.585,
+        0.5449,
+        0.5768
+      ],
+      "median_epoch_s": 22.9,
+      "git": "start 10012259f887a22b96169cf6854cd2324d025116 dirty=True"
+    },
+    {
+      "experiment": "a1-unet__p2__s41",
+      "run_dir": "20261213-155952_a1-unet__p2__s41",
+      "normalization": "slice_zscore",
+      "dice_mode": "batch",
+      "epochs": 10,
+      "best": {
+        "epoch": 10,
+        "patient_dice": 0.791,
+        "global_dice": 0.8095,
+        "positive_slice_dice": 0.7295,
+        "empty_slice_fp_rate": 0.0177,
+        "recall": 0.8185,
+        "precision": 0.8008,
+        "iou": 0.68,
+        "missed_patients_dice": {
+          "TCGA_HT_A5RC_19990831": 0.8343,
+          "TCGA_HT_A61A_20000127": 0.8819
+        }
+      },
+      "last": {
+        "epoch": 10,
+        "patient_dice": 0.791,
+        "global_dice": 0.8095,
+        "positive_slice_dice": 0.7295,
+        "empty_slice_fp_rate": 0.0177,
+        "recall": 0.8185,
+        "precision": 0.8008,
+        "iou": 0.68,
+        "missed_patients_dice": {
+          "TCGA_HT_A5RC_19990831": 0.8343,
+          "TCGA_HT_A61A_20000127": 0.8819
+        }
+      },
+      "mean_last3_patient_dice": 0.7707,
+      "patient_dice_curve": [
+        0.5597,
+        0.6344,
+        0.7002,
+        0.5561,
+        0.7393,
+        0.7615,
+        0.7497,
+        0.783,
+        0.738,
+        0.791
+      ],
+      "median_epoch_s": 23.0,
+      "git": "start 10012259f887a22b96169cf6854cd2324d025116 dirty=True"
+    },
+    {
+      "experiment": "a1-unet__p3__s41",
+      "run_dir": "20261213-160352_a1-unet__p3__s41",
+      "normalization": "slice_zscore",
+      "dice_mode": "slice",
+      "epochs": 10,
+      "best": {
+        "epoch": 8,
+        "patient_dice": 0.786,
+        "global_dice": 0.8262,
+        "positive_slice_dice": 0.7571,
+        "empty_slice_fp_rate": 0.0808,
+        "recall": 0.7829,
+        "precision": 0.8745,
+        "iou": 0.7038,
+        "missed_patients_dice": {
+          "TCGA_HT_A5RC_19990831": 0.8135,
+          "TCGA_HT_A61A_20000127": 0.9185
+        }
+      },
+      "last": {
+        "epoch": 10,
+        "patient_dice": 0.7552,
+        "global_dice": 0.7792,
+        "positive_slice_dice": 0.7467,
+        "empty_slice_fp_rate": 0.1591,
+        "recall": 0.8165,
+        "precision": 0.7453,
+        "iou": 0.6383,
+        "missed_patients_dice": {
+          "TCGA_HT_A5RC_19990831": 0.8089,
+          "TCGA_HT_A61A_20000127": 0.8971
+        }
+      },
+      "mean_last3_patient_dice": 0.7749,
+      "patient_dice_curve": [
+        0.6501,
+        0.6312,
+        0.7304,
+        0.5914,
+        0.75,
+        0.7778,
+        0.4614,
+        0.786,
+        0.7835,
+        0.7552
+      ],
+      "median_epoch_s": 23.0,
+      "git": "start 10012259f887a22b96169cf6854cd2324d025116 dirty=True"
+    }
+  ]
+}

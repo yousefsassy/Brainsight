@@ -1,0 +1,272 @@
+{
+  "source": "runs/m4_smoke/*/ (metrics.jsonl, summary.json, git.txt), RTX 3060, batch 16, bf16, 2 workers",
+  "note": "A1-A5 smoke runs used the first engine version, which synchronized with the host every step for the non-finite check; A1_nosync used the final version (one check per epoch). Epoch 1 includes spawning the 2 persistent loader workers.",
+  "runs": {
+    "A1": {
+      "status": "completed",
+      "stop_reason": "max_epochs",
+      "epochs": 2,
+      "git_log": [
+        "start 10012259f887a22b96169cf6854cd2324d025116 dirty=True",
+        "resume@1 10012259f887a22b96169cf6854cd2324d025116 dirty=True"
+      ],
+      "device": "cuda",
+      "epochs_detail": [
+        {
+          "epoch": 1,
+          "time_s": {
+            "train": 27.68,
+            "validation": 1.95,
+            "epoch": 29.66
+          },
+          "peak_alloc_gib": 1.591,
+          "val_patient_dice": 0.4872,
+          "gamma": null,
+          "train_loss_keys": [
+            "bce",
+            "dice",
+            "seg",
+            "slices"
+          ],
+          "a5_cls_auroc": null
+        },
+        {
+          "epoch": 2,
+          "time_s": {
+            "train": 27.61,
+            "validation": 2.01,
+            "epoch": 29.65
+          },
+          "peak_alloc_gib": 1.59,
+          "val_patient_dice": 0.5617,
+          "gamma": null,
+          "train_loss_keys": [
+            "bce",
+            "dice",
+            "seg",
+            "slices"
+          ],
+          "a5_cls_auroc": null
+        }
+      ],
+      "files": [
+        "best.pt",
+        "config.json",
+        "env.json",
+        "git.txt",
+        "last.pt",
+        "metrics.jsonl",
+        "summary.json"
+      ]
+    },
+    "A1_nosync": {
+      "status": "completed",
+      "stop_reason": "max_epochs",
+      "epochs": 2,
+      "git_log": [
+        "start 10012259f887a22b96169cf6854cd2324d025116 dirty=True"
+      ],
+      "device": "cuda",
+      "epochs_detail": [
+        {
+          "epoch": 1,
+          "time_s": {
+            "train": 27.41,
+            "validation": 1.93,
+            "epoch": 29.37
+          },
+          "peak_alloc_gib": 1.591,
+          "val_patient_dice": 0.4872,
+          "gamma": null,
+          "train_loss_keys": [
+            "bce",
+            "dice",
+            "seg",
+            "slices"
+          ],
+          "a5_cls_auroc": null
+        },
+        {
+          "epoch": 2,
+          "time_s": {
+            "train": 21.03,
+            "validation": 1.94,
+            "epoch": 23.0
+          },
+          "peak_alloc_gib": 1.591,
+          "val_patient_dice": 0.6217,
+          "gamma": null,
+          "train_loss_keys": [
+            "bce",
+            "dice",
+            "seg",
+            "slices"
+          ],
+          "a5_cls_auroc": null
+        }
+      ],
+      "files": [
+        "best.pt",
+        "config.json",
+        "env.json",
+        "git.txt",
+        "last.pt",
+        "metrics.jsonl",
+        "summary.json"
+      ]
+    },
+    "A2": {
+      "status": "completed",
+      "stop_reason": "max_epochs",
+      "epochs": 1,
+      "git_log": [
+        "start 10012259f887a22b96169cf6854cd2324d025116 dirty=True"
+      ],
+      "device": "cuda",
+      "epochs_detail": [
+        {
+          "epoch": 1,
+          "time_s": {
+            "train": 29.92,
+            "validation": 2.08,
+            "epoch": 32.03
+          },
+          "peak_alloc_gib": 1.646,
+          "val_patient_dice": 0.4768,
+          "gamma": null,
+          "train_loss_keys": [
+            "bce",
+            "dice",
+            "seg",
+            "slices"
+          ],
+          "a5_cls_auroc": null
+        }
+      ],
+      "files": [
+        "best.pt",
+        "config.json",
+        "env.json",
+        "git.txt",
+        "last.pt",
+        "metrics.jsonl",
+        "summary.json"
+      ]
+    },
+    "A3": {
+      "status": "completed",
+      "stop_reason": "max_epochs",
+      "epochs": 1,
+      "git_log": [
+        "start 10012259f887a22b96169cf6854cd2324d025116 dirty=True"
+      ],
+      "device": "cuda",
+      "epochs_detail": [
+        {
+          "epoch": 1,
+          "time_s": {
+            "train": 29.13,
+            "validation": 2.04,
+            "epoch": 31.21
+          },
+          "peak_alloc_gib": 1.705,
+          "val_patient_dice": 0.5063,
+          "gamma": -0.0023649493232369423,
+          "train_loss_keys": [
+            "bce",
+            "dice",
+            "seg",
+            "slices"
+          ],
+          "a5_cls_auroc": null
+        }
+      ],
+      "files": [
+        "best.pt",
+        "config.json",
+        "env.json",
+        "git.txt",
+        "last.pt",
+        "metrics.jsonl",
+        "summary.json"
+      ]
+    },
+    "A4": {
+      "status": "completed",
+      "stop_reason": "max_epochs",
+      "epochs": 1,
+      "git_log": [
+        "start 10012259f887a22b96169cf6854cd2324d025116 dirty=True"
+      ],
+      "device": "cuda",
+      "epochs_detail": [
+        {
+          "epoch": 1,
+          "time_s": {
+            "train": 31.25,
+            "validation": 2.16,
+            "epoch": 33.45
+          },
+          "peak_alloc_gib": 1.767,
+          "val_patient_dice": 0.5219,
+          "gamma": -0.002466582227498293,
+          "train_loss_keys": [
+            "bce",
+            "dice",
+            "seg",
+            "slices"
+          ],
+          "a5_cls_auroc": null
+        }
+      ],
+      "files": [
+        "best.pt",
+        "config.json",
+        "env.json",
+        "git.txt",
+        "last.pt",
+        "metrics.jsonl",
+        "summary.json"
+      ]
+    },
+    "A5": {
+      "status": "completed",
+      "stop_reason": "max_epochs",
+      "epochs": 1,
+      "git_log": [
+        "start 10012259f887a22b96169cf6854cd2324d025116 dirty=True"
+      ],
+      "device": "cuda",
+      "epochs_detail": [
+        {
+          "epoch": 1,
+          "time_s": {
+            "train": 31.17,
+            "validation": 2.18,
+            "epoch": 33.4
+          },
+          "peak_alloc_gib": 1.766,
+          "val_patient_dice": 0.4902,
+          "gamma": -0.010965066961944103,
+          "train_loss_keys": [
+            "bce",
+            "cls",
+            "dice",
+            "seg",
+            "slices"
+          ],
+          "a5_cls_auroc": 0.9355907250644093
+        }
+      ],
+      "files": [
+        "best.pt",
+        "config.json",
+        "env.json",
+        "git.txt",
+        "last.pt",
+        "metrics.jsonl",
+        "summary.json"
+      ]
+    }
+  }
+}

@@ -4,48 +4,42 @@
 
 | | |
 |---|---|
-| Milestone | **M2 + M3 complete — awaiting review.** M0–M1 accepted. Do not start M4 without explicit authorization (Prompt #002C). |
+| Milestone | **M4 complete — awaiting review; M5 training queue launched** (Prompt #002C). M0–M3 accepted. Test evaluation needs separate authorization. |
 | Last update | 2026-12-13 |
-| Code | `brainsight.data` (M1), `brainsight.models` (A1–A5, factory), `brainsight.reproducibility`; scripts `prepare_data`, `inspect_pipeline`, `profile_models`, `check_env`; 58 tests (all pass, incl. CUDA/bf16 and real-data) |
+| Code | `brainsight.data`, `brainsight.models` (A1–A5), `brainsight.training` (losses, metrics, engine, queue, CLI), `brainsight.reproducibility`; scripts `launch_queue.ps1`, `summarize_runs`, `verify_checkpoint`, `prepare_data`, `inspect_pipeline`, `profile_models`, `check_env`; 75 tests pass |
 | Data | Verified dataset v2, cache `data/cache/lgg_v2_slices.npz`. Evidence: `docs/evidence/m1_*.json` |
-| Models / results | A1–A5 implemented and verified, untrained. Parameters, GPU time/memory and γ gradient trace: `docs/evidence/m3_model_profile.json`, summary in ARCHITECTURE.md §4.5. No training results exist. |
-| Pending team decisions | Review D-018 (gate details), D-019 (model interface); D-004; D-011 and D-015 pilots in M4 |
-| Next step | M4: training infrastructure, then launch experiments (handoff below) |
+| Models / results | Frozen M5 config D-020 (`configs/train/m5_main.toml`). Pilots (validation only): `docs/evidence/m4_pilots.json`. M5 runs in `runs/` (git-ignored); no test-set numbers exist. |
+| Pending team decisions | Review D-020 (pilot selection), D-021 (execution); D-004 |
+| Next step | App development in a separate session while M5 trains; then M5 evaluation (validation summaries), then authorized test evaluation |
 
-## M4 handoff
+## M5 queue operations (PowerShell, repository root)
+
+```powershell
+.venv\Scripts\python.exe -m brainsight.training status            # queue state, current run, epoch
+Get-Content runs\queue\m5_main.log -Tail 20                        # queue events (start/end/skip)
+nvidia-smi --query-gpu=utilization.gpu,memory.used,temperature.gpu --format=csv -l 5
+New-Item runs\queue\STOP -ItemType File                            # stop after the current run
+New-Item runs\queue\STOP_NOW -ItemType File                        # stop after the current epoch (last.pt saved)
+powershell -ExecutionPolicy Bypass -File scripts\launch_queue.ps1 configs\queue\m5_main.toml   # start/resume
+uv run python scripts/summarize_runs.py "*__main__s42"             # validation summary of finished runs
+```
+- Relaunching skips completed runs, resumes an interrupted/killed one from `last.pt`, and skips failed
+  ones (`-RetryFailed` to retry). A second queue refuses to start while one holds `runs\queue\queue.lock`.
+- Hard stop (loses ≤ 1 epoch): `taskkill /PID <pid from status> /T /F`, then relaunch to resume.
+- Do not edit `src/brainsight/training/` or `configs/*/m5_main.toml` while the queue runs.
+
+## App / notebook handoff
 
 ```python
-import torch
-import torch.nn.functional as F
-
-from brainsight.data import PreprocessConfig, build_datasets, build_loaders
-from brainsight.models import build_model
-from brainsight.reproducibility import seed_everything
-
-seed_everything(42)  # deterministic cuDNN (default)
-loaders = build_loaders(build_datasets(PreprocessConfig()), batch_size=16, num_workers=2, seed=42)
-model = build_model("A4").cuda()  # "A1".."A5"; random init
-opt = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=0.01)
-for batch in loaders["train"]:
-    x, mask, label = (batch[k].cuda(non_blocking=True) for k in ("image", "mask", "label"))
-    with torch.autocast("cuda", dtype=torch.bfloat16):
-        out = model(x)
-    # Raw logits, loss in float32. M4 adds Dice (D-011); A5 adds λ·BCE(out.cls_logits.float(), label).
-    loss = F.binary_cross_entropy_with_logits(out.seg_logits.float(), mask)
-    loss.backward()
-    opt.step()
-    opt.zero_grad(set_to_none=True)
-ckpt = {"config": model.config.to_dict(), "state_dict": model.state_dict()}
-# reload: build_model(ckpt["config"])
+from brainsight.training import load_checkpoint
+model, ckpt = load_checkpoint("runs/<dir>/best.pt", "cuda")  # eval mode, rebuilt from saved config
+ckpt["preprocess"]       # PreprocessConfig fields (normalization "slice_zscore") for inference input
+ckpt["metrics"]          # validation metrics of the selected epoch; ckpt["train_config"], ckpt["git"]
+out = model(x)           # x (B, 3, 256, 256) normalized like LGGSliceDataset; out.seg_logits raw logits
 ```
-- Measured (RTX 3060, batch 16, bf16): 21–25 s per training epoch, ≤ 1.73 GiB; full scope 15 runs
-  ≈ 4.3–10.7 GPU h (*estimated*, EXPERIMENTAL_PROTOCOL.md §8). Batch 16 / 2 workers stays (D-017).
-- Log `model.transformer.gamma` per epoch for A3–A5 (D-008 note). Attention maps only via
-  `model(x, return_attention=True)` under `torch.no_grad()` for figures.
-- Still to build in M4: losses (D-011 pilot), patient macro-Dice on validation (D-006), schedule,
-  early stopping (patience 15), run directories, checkpoints, resume, timing/memory logging, D-015 pilot.
-- Windows: scripts with `num_workers > 0` must run under `if __name__ == "__main__":`. Test loader:
-  final evaluation only.
+- Use `LGGSliceDataset._normalize` logic (per-slice z-score on nonzero pixels) for app inputs; threshold
+  0.5 on `sigmoid(seg_logits)`. A5 also returns `out.cls_logits`. Outputs are not diagnoses.
+- Until M5 checkpoints exist, `runs/m4_smoke/A1/best.pt` (2 epochs) works for wiring tests only.
 
 ## Reading order for a new session
 

@@ -1,0 +1,22 @@
+# M5 main experiments (Prompt #002C §8): priority order, one GPU run at a time.
+# Wave 1 mandatory (A1, A2, A4 s42), wave 2 extensions (A3, A5 s42), wave 3 repeated seeds.
+name = "m5_main"
+config = "configs/train/m5_main.toml"
+budget_hours = 12.0
+runs = [
+  { arch = "A1", seed = 42 },
+  { arch = "A2", seed = 42 },
+  { arch = "A4", seed = 42 },
+  { arch = "A3", seed = 42 },
+  { arch = "A5", seed = 42 },
+  { arch = "A1", seed = 43 },
+  { arch = "A2", seed = 43 },
+  { arch = "A4", seed = 43 },
+  { arch = "A3", seed = 43 },
+  { arch = "A5", seed = 43 },
+  { arch = "A1", seed = 44 },
+  { arch = "A2", seed = 44 },
+  { arch = "A4", seed = 44 },
+  { arch = "A3", seed = 44 },
+  { arch = "A5", seed = 44 },
+]

@@ -12,19 +12,21 @@ pending unless also APPROVED), **PROPOSED** (awaiting review), **OPEN** (needs i
 | D-004 | Architecture IDs A1–A5 (milestones stay M0–M9); code names in ARCHITECTURE.md §2 | PROPOSED + IMPLEMENTED (model factory) | M0 |
 | D-005 | No empty placeholder packages; subpackages are created by the milestone that implements them | IMPLEMENTED | M0 |
 | D-006 | Primary selection/reporting metric: validation/test **patient macro-Dice** at threshold 0.5 (D2 selected on global Dice) | APPROVED | M4 |
-| D-007 | Experiment configs as TOML read with the standard-library `tomllib`; resolved configs saved as JSON | PROPOSED | M4 |
+| D-007 | Experiment configs as TOML read with the standard-library `tomllib`; resolved configs saved as JSON | IMPLEMENTED (`configs/train/`, `configs/queue/`) | M4 |
 | D-008 | Transformer bottleneck details: pre-norm layers, residual fusion with learnable γ initialized to 0 | APPROVED + IMPLEMENTED; gradient flow verified (M3) | M3 |
 | D-009 | Original notebook stored unmodified in `references/deliverable2/` (SHA-256 recorded) | IMPLEMENTED | M0 |
 | D-010 | Cache the cleaned dataset as one uint8 `.npz` (1.03 GB) loaded into RAM as torch tensors (shared, not copied, with spawned workers); augmentation with `affine_grid`/`grid_sample` (same operations as D2's PIL, slightly different interpolation numerics) | IMPLEMENTED | M1 |
-| D-011 | Dice-loss formulation (per-slice with smoothing, as D2, vs batch-level) decided by a short A1 validation pilot | OPEN | M4 |
+| D-011 | Dice-loss formulation (per-slice with smoothing, as D2, vs batch-level) decided by a short A1 validation pilot | DECIDED: batch-pooled Dice (pilot inconclusive vs per-slice; pre-stated rule, D-020) | M4 |
 | D-012 | First commit pushed directly to `main` because the remote was empty (no base branch for a PR); later milestones use branches + PRs unless the team prefers otherwise | IMPLEMENTED | M0 |
 | D-013 | Attention-gate gating signal from the coarser decoder level (Oktay et al.) | APPROVED + IMPLEMENTED | M2 |
-| D-014 | 3 seeds (42, 43, 44) per architecture in scope | PROPOSED | M5 |
-| D-015 | Default input normalization `slice_zscore` (per-slice, per-channel, stats from own nonzero pixels) instead of D2's fixed /255; `unit` kept as an option. Interprets professor note N-06 | PROVISIONALLY APPROVED; short validation-only pilot vs `unit` in M4 (never test) | M1 |
+| D-014 | 3 seeds (42, 43, 44) per architecture in scope | APPROVED (Prompt #002C); pilots use seed 41 | M5 |
+| D-015 | Default input normalization `slice_zscore` (per-slice, per-channel, stats from own nonzero pixels) instead of D2's fixed /255; `unit` kept as an option. Interprets professor note N-06 | CONFIRMED by M4 pilot (validation only, D-020) | M1 |
 | D-016 | Preprocessing figure and any dataset-derived images stay local (`data/cache/`), not in the public repo; only aggregate statistics are committed | APPROVED + IMPLEMENTED | M1 |
 | D-017 | Loader defaults for the RTX 3060 / Windows: batch 16, `num_workers=2` for train (persistent), 0 for validation/test | APPROVED as starting settings; confirmed by M3 GPU measurement | M1 |
-| D-018 | Attention-gate details: θ_x = 2×2 stride-2 conv (paper's implementation) instead of 1×1 + subsampling; F_int = C/2; bilinear up-sampling of α; no BN and no output 1×1 conv + BN inside the gate | IMPLEMENTED, needs review | M2 |
-| D-019 | One configurable `BrainSightUNet` for A1–A5 built by `build_model`; output `ModelOutput(seg_logits, cls_logits, attention)` with raw logits; fixed 3 × 256 × 256 input for all five; notebook module names kept | IMPLEMENTED, needs review | M2 |
+| D-018 | Attention-gate details: θ_x = 2×2 stride-2 conv (paper's implementation) instead of 1×1 + subsampling; F_int = C/2; bilinear up-sampling of α; no BN and no output 1×1 conv + BN inside the gate | APPROVED + IMPLEMENTED | M2 |
+| D-019 | One configurable `BrainSightUNet` for A1–A5 built by `build_model`; output `ModelOutput(seg_logits, cls_logits, attention)` with raw logits; fixed 3 × 256 × 256 input for all five; notebook module names kept | APPROVED + IMPLEMENTED | M2 |
+| D-020 | Frozen M5 configuration `configs/train/m5_main.toml`: `slice_zscore`, 0.5·BCE + 0.5·batch soft Dice (smooth 1), A5 λ = 0.3 fixed a priori (no λ grid), AdamW 1e-4 / wd 0.01, batch 16, bf16, ReduceLROnPlateau(0.5, 5) and early stopping (15) on validation patient Dice, max 100 epochs | FROZEN (M4 pilots, validation only) | M4 |
+| D-021 | Execution: sequential queue, one child process per run, detached via WMI `Win32_Process.Create`; OS lock against duplicate queues; `STOP`/`STOP_NOW` files; failed runs never auto-retried, 2 consecutive failures abort; idle sleep blocked while running; non-finite loss checked once per epoch on the device, before any checkpoint of that epoch | IMPLEMENTED | M4 |
 
 ## Rationale notes
 
@@ -81,6 +83,37 @@ Omitting the output transform keeps A2 − A1 equal to the gates themselves.
 **D-019.** A single class with flags guarantees that A1–A5 differ only in the intended components
 (test-enforced through state-dict keys). The 256 × 256 input is fixed by the position embedding; applying
 it to A1/A2 too keeps one input contract for training, evaluation and the app.
+
+**D-020 selection rule (written 2026-12-13 before the pilot results were read).** Screening pilots
+P1 (`unit` + batch Dice), P2 (`slice_zscore` + batch Dice), P3 (`slice_zscore` + per-slice Dice):
+A1, seed 41, 10 epochs, validation only. Score = best-epoch validation patient macro-Dice; the mean of
+the last three epochs is the stability check. Normalization (P1 vs P2): keep `slice_zscore` (D-015)
+unless `unit` wins by ≥ 0.02 on both scores. Dice (P2 vs P3): the higher score wins if ahead by ≥ 0.02
+on both; otherwise inconclusive and batch Dice is kept (W-04 rationale: per-slice Dice penalizes every
+predicted pixel on the 65 % empty slices). Secondary metrics and the two D2-missed patients are reported,
+not used to select. One seed and 10 epochs cannot separate small differences; this is a screen.
+
+**D-020 result** (`docs/evidence/m4_pilots.json`, A1, seed 41, 10 epochs, validation, threshold 0.5):
+
+| Pilot | Best patient Dice (epoch) | Mean last 3 | Global Dice | Positive-slice Dice | Empty-slice FP rate | Recall | D2-missed patients (A5RC, A61A) |
+|---|---|---|---|---|---|---|---|
+| P1 unit + batch | 0.5850 (8) | 0.5689 | 0.6534 | 0.5329 | 0.1136 | 0.6795 | 0.000, 0.000 |
+| P2 z-score + batch | 0.7910 (10) | 0.7707 | 0.8095 | 0.7295 | 0.0177 | 0.8185 | 0.834, 0.882 |
+| P3 z-score + per-slice | 0.7860 (8) | 0.7749 | 0.8262 | 0.7571 | 0.0808 | 0.7829 | 0.814, 0.918 |
+
+(Secondary columns at each run's best epoch.) Normalization: `slice_zscore` ahead by ≈ 0.21 on both
+scores → kept; with `unit` the two D2-missed patients again get Dice 0, consistent with D-015. Dice:
+P2 vs P3 differ by 0.005 (best) and −0.004 (last 3), inside single-seed noise (P3 dipped to 0.46 at
+epoch 7) → inconclusive → batch Dice kept by the pre-stated rule. P3 is ahead on global and
+positive-slice Dice but has 4.6× the empty-slice false-positive rate, so the W-04 rationale is not
+confirmed by this screen either. Pilot checkpoints are not reused.
+
+**D-021.** Per-run child processes isolate CUDA state, so a crash cannot poison later runs. The queue
+is started by the WMI service (`scripts/launch_queue.ps1`), outside the Claude/terminal process tree;
+verified running in the interactive session with CUDA. Moving the non-finite check off the per-step
+host sync cut A1's steady-state epoch from 29.7 s to 23.0 s (measured, `docs/evidence/m4_smoke.json`).
+Resume is exact with `num_workers=0` (test); with persistent workers the post-resume augmentation and
+shuffle streams differ (same distribution). Runs record the commit at start and at every resume.
 
 ## Disagreements with the brief (for review)
 

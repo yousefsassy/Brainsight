@@ -1,0 +1,21 @@
+# FROZEN M5 configuration (D-020), identical for A1-A5 and seeds 42/43/44 (arch and seed per run).
+# normalization and dice_mode selected by the M4 screening pilots (docs/evidence/m4_pilots.json).
+# Do not edit while the M5 queue runs; any change needs a decision record and new runs.
+variant = "main"
+normalization = "slice_zscore"
+dice_mode = "batch"
+dice_smooth = 1.0
+bce_weight = 0.5
+dice_weight = 0.5
+cls_weight = 0.3
+lr = 1e-4
+weight_decay = 0.01
+batch_size = 16
+num_workers = 2
+max_epochs = 100
+early_stopping_patience = 15
+scheduler_factor = 0.5
+scheduler_patience = 5
+threshold = 0.5
+precision = "bf16"
+deterministic = true

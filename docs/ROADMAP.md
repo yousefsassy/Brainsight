@@ -7,10 +7,10 @@ the previous one is accepted and explicitly authorized.
 |---|---|---|---|
 | **M0** Foundation | Environment, audit, repo, docs, smoke tests | **Accepted** | This repository at the M0 commit; tests pass |
 | **M1** Data pipeline | Acquisition (pinned v2), pairing, dedup, structural checks, frozen-split loading, preprocessing, augmentation, Dataset/DataLoaders, RAM cache; re-verify all D2 statistics; investigate missed patients, channel replacement, TIFF spacing tags, license; resolve N-06 | **Accepted** | Recomputed counts and fingerprint `915dfeba…` match D2; tests for pairing, split, transforms, geometry, loader reproducibility |
-| M2 Baselines | A1 and A2 as tested modules; shape/param tests | **Done — awaiting review** | A1 params = 7,763,041 (test); shape, gradient, gate-alignment, checkpoint, CUDA/bf16 tests |
-| M3 Advanced models | Transformer bottleneck, A3, A4, A5 | **Done — awaiting review** | Shape, param, γ = 0 equivalence, batch-independence and gradient tests; real-data gradient trace and GPU profile (`docs/evidence/m3_model_profile.json`) |
-| M4 Training infrastructure | Config files, train loop, losses (D-011 pilot), schedule, early stopping, checkpoints, run directories, timing/memory logging | Not started | Short smoke training run on real data; resume/reload test |
-| M5 Experiments | Train in-scope models × 3 seeds; evaluate; single test evaluation; statistics; figures | Not started | Results tables reproducible from saved runs |
+| **M2** Baselines | A1 and A2 as tested modules; shape/param tests | **Accepted** | A1 params = 7,763,041 (test); shape, gradient, gate-alignment, checkpoint, CUDA/bf16 tests |
+| **M3** Advanced models | Transformer bottleneck, A3, A4, A5 | **Accepted** | Shape, param, γ = 0 equivalence, batch-independence and gradient tests; real-data gradient trace and GPU profile (`docs/evidence/m3_model_profile.json`) |
+| M4 Training infrastructure | Config files, train loop, losses (D-011 pilot), schedule, early stopping, checkpoints, run directories, timing/memory logging | **Done — awaiting review** | `tests/test_training.py`; real-data GPU smoke and resume (`docs/evidence/m4_smoke.json`); pilots (`docs/evidence/m4_pilots.json`) |
+| M5 Experiments | Train in-scope models × 3 seeds; evaluate; single test evaluation; statistics; figures | **Training queue running** (test evaluation needs separate authorization) | Results tables reproducible from saved runs |
 | M6 Quantification & reliability | Mask geometry, quantification metrics, calibration, disagreement, optional MC dropout | Not started | Unit tests on synthetic masks; evaluation tables |
 | M7 Reporting | Findings schema, template report, optional grounded LLM report with consistency checks | Not started | Factual-consistency evaluation; works offline |
 | M8 Streamlit app | Real inference with released checkpoints | Not started | App runs from a clean checkout following README |

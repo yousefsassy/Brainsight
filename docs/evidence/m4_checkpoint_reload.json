@@ -1,0 +1,74 @@
+[
+  {
+    "run": "A1",
+    "arch": "A1",
+    "epoch": 2,
+    "logged_patient_dice": 0.5616552492751441,
+    "recomputed_patient_dice": 0.5616552492751441,
+    "abs_diff": 0.0,
+    "git": {
+      "commit": "10012259f887a22b96169cf6854cd2324d025116",
+      "dirty": true
+    }
+  },
+  {
+    "run": "A2",
+    "arch": "A2",
+    "epoch": 1,
+    "logged_patient_dice": 0.47679366864652833,
+    "recomputed_patient_dice": 0.47679366864652833,
+    "abs_diff": 0.0,
+    "git": {
+      "commit": "10012259f887a22b96169cf6854cd2324d025116",
+      "dirty": true
+    }
+  },
+  {
+    "run": "A3",
+    "arch": "A3",
+    "epoch": 1,
+    "logged_patient_dice": 0.5063010811840766,
+    "recomputed_patient_dice": 0.5063010811840766,
+    "abs_diff": 0.0,
+    "git": {
+      "commit": "10012259f887a22b96169cf6854cd2324d025116",
+      "dirty": true
+    }
+  },
+  {
+    "run": "A4",
+    "arch": "A4",
+    "epoch": 1,
+    "logged_patient_dice": 0.5219478314854463,
+    "recomputed_patient_dice": 0.5219478314854463,
+    "abs_diff": 0.0,
+    "git": {
+      "commit": "10012259f887a22b96169cf6854cd2324d025116",
+      "dirty": true
+    }
+  },
+  {
+    "run": "A5",
+    "arch": "A5",
+    "epoch": 1,
+    "logged_patient_dice": 0.4902204196161235,
+    "recomputed_patient_dice": 0.4902204196161235,
+    "abs_diff": 0.0,
+    "git": {
+      "commit": "10012259f887a22b96169cf6854cd2324d025116",
+      "dirty": true
+    }
+  },
+  {
+    "run": "20261213-155952_a1-unet__p2__s41",
+    "arch": "A1",
+    "epoch": 10,
+    "logged_patient_dice": 0.790961836212973,
+    "recomputed_patient_dice": 0.790961836212973,
+    "abs_diff": 0.0,
+    "git": {
+      "commit": "10012259f887a22b96169cf6854cd2324d025116",
+      "dirty": true
+    }
+  }
+]

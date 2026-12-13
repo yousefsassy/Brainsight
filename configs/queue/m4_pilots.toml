@@ -1,0 +1,9 @@
+# D-011 / D-015 screening pilots on validation only (Prompt #002C §4).
+name = "m4_pilots"
+config = "configs/train/m4_pilot.toml"
+budget_hours = 0.75
+runs = [
+  { arch = "A1", variant = "p1", normalization = "unit", dice_mode = "batch" },
+  { arch = "A1", variant = "p2", normalization = "slice_zscore", dice_mode = "batch" },
+  { arch = "A1", variant = "p3", normalization = "slice_zscore", dice_mode = "slice" },
+]

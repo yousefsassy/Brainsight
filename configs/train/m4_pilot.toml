@@ -1,0 +1,19 @@
+# M4 screening pilots (A1, seed 41, 10 epochs): the brief's controlled configuration.
+# The per-pilot normalization / Dice mode is set in configs/queue/m4_pilots.toml.
+# Short screening runs, not an exhaustive optimization; never reused for M5.
+seed = 41
+max_epochs = 10
+dice_smooth = 1.0
+bce_weight = 0.5
+dice_weight = 0.5
+cls_weight = 0.3
+lr = 1e-4
+weight_decay = 0.01
+batch_size = 16
+num_workers = 2
+early_stopping_patience = 15
+scheduler_factor = 0.5
+scheduler_patience = 5
+threshold = 0.5
+precision = "bf16"
+deterministic = true
