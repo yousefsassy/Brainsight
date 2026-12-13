@@ -111,8 +111,9 @@ def list_checkpoints(root: str | Path | None = None) -> list[dict]:
 def validate_image(image: np.ndarray) -> np.ndarray:
     """Return ``image`` if it has the LGG slice format, else raise ``UnsupportedImageError``.
 
-    Pixel values cannot prove which MRI sequence a channel holds; this rejects what is certainly
-    not a three-sequence slice (wrong size/type, or one grayscale image copied into 3 channels).
+    Pixel values cannot prove which MRI sequence a channel holds; this rejects only what is
+    certainly not a slice (wrong size/type). Identical channels are a warning, not an error: the
+    dataset's FLAIR-only patients have FLAIR copied into all three channels (D-026).
     """
     image = np.asarray(image)
     if image.dtype != np.uint8 or image.shape != (SIZE, SIZE, 3):
@@ -120,20 +121,24 @@ def validate_image(image: np.ndarray) -> np.ndarray:
             f"expected uint8 (256, 256, 3) [pre-contrast, FLAIR, post-contrast], "
             f"got {image.dtype} {image.shape}"
         )
-    if (image[..., 0] == image[..., 1]).all() and (image[..., 1] == image[..., 2]).all():
-        raise UnsupportedImageError("all three channels are identical: a grayscale image, not MRI")
     return image
 
 
 def input_warnings(image: np.ndarray) -> list[str]:
     """Soft checks against the dataset's appearance (zero-valued background around the head)."""
+    warnings = []
+    if (image[..., 0] == image[..., 1]).all() and (image[..., 1] == image[..., 2]).all():
+        warnings.append(
+            "all three channels are identical: either a FLAIR-only slice (missing sequences "
+            "replaced by FLAIR, as for 6 dataset patients) or a grayscale image that is not MRI"
+        )
     zero = float((image == 0).all(-1).mean())
     if zero < 0.05:  # shortcut: threshold from validation-set statistics (docs/evidence/m6_m7_*)
-        return [
+        warnings.append(
             f"only {zero:.1%} of pixels are zero-valued background; LGG slices have a black "
             "background, so this input may not match the training data"
-        ]
-    return []
+        )
+    return warnings
 
 
 def read_mri_tiff(path: str | Path) -> np.ndarray:

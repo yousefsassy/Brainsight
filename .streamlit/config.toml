@@ -1,0 +1,18 @@
+# BrainSight AI workstation (M8). Read by `streamlit run` from the repository root.
+[browser]
+gatherUsageStats = false
+
+[server]
+maxUploadSize = 5  # MB; one LGG TIFF slice is about 200 kB
+
+[client]
+toolbarMode = "minimal"
+showSidebarNavigation = false
+
+[theme]
+base = "dark"
+primaryColor = "#19c3b1"
+backgroundColor = "#0b1118"
+secondaryBackgroundColor = "#121b26"
+textColor = "#e3e9f0"
+font = "sans serif"

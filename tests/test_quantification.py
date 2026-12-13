@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from brainsight.quantification import (
+    agreement_overlay,
     attention_overlay,
     boxes_and_centroids,
     compare_masks,
@@ -144,3 +145,16 @@ def test_visualizations():
         assert out.shape == (256, 256, 3) and out.dtype == np.uint8
     assert (overlay(image, blank()) == image[..., 1:2]).all()  # no mask → plain FLAIR
     assert (contour(image, mask)[110, 115] == image[110, 115, 1]).all()  # interior untouched
+
+
+def test_agreement_overlay_colours_each_class():
+    image = np.zeros((256, 256, 3), np.uint8)
+    pred, truth = blank(), blank()
+    pred[10:20, 10:30] = True  # columns 10-19 TP, 20-29 FP
+    truth[10:20, 0:20] = True  # columns 0-9 FN
+    out = agreement_overlay(image, pred, truth, colors=((0, 100, 0), (100, 0, 0), (0, 0, 100)))
+    assert out.shape == (256, 256, 3) and out.dtype == np.uint8
+    assert tuple(out[15, 15]) == (0, 60, 0)  # TP: alpha 0.6 over a black image
+    assert tuple(out[15, 25]) == (60, 0, 0)  # FP
+    assert tuple(out[15, 5]) == (0, 0, 60)  # FN
+    assert (out[100, 100] == 0).all()  # background untouched

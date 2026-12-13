@@ -8,8 +8,8 @@ Asma Turki, Youssef Sassi, Nour Guidara, Emna Smaali.
 
 ## Status
 
-Milestones M0–M1 accepted; **M2–M3 (A1–A5 models)** implemented and verified, awaiting review. No model
-has been trained in this repository yet. The current state is always in [docs/INDEX.md](docs/INDEX.md).
+M0–M4 accepted; M5 training runs; M6–M8 (quantification, reporting, Streamlit app) are implemented with
+runtime verification pending. The current state is always in [docs/INDEX.md](docs/INDEX.md).
 
 ## What it will do
 
@@ -43,12 +43,29 @@ bounds so the preinstalled PyTorch is kept. On a T4, use fp16 with gradient scal
 `uv run --env-file .env ...`. Data, runs and checkpoints default to `./data`, `./runs`, `./checkpoints`
 and are never committed.
 
+## Streamlit app (M8)
+
+```powershell
+uv sync --group app                                   # adds Streamlit to .venv (not while training)
+uv run --group app streamlit run app/streamlit_app.py # opens http://localhost:8501
+```
+
+Five pages: **Overview** (dataset facts from `docs/evidence/`, architectures, pipeline, limitations),
+**MRI Analysis** (validation slice or uploaded LGG TIFF → probability, mask, overlay, contour/box/centroid,
+attention, pixel measurements, A5 classifier agreement, annotation comparison), **Architecture
+Comparison** (several checkpoints on one validation slice), **Experimental Results** (curves and tables
+read live from `runs/`), **Reporting** (structured findings, template report, optional local LLM,
+exports). Checkpoints are discovered from finished runs in `runs/`; nothing can be uploaded except a TIFF
+slice. The local LLM is optional: start Ollama yourself (`ollama serve`, model `qwen3:8b`); the app
+never starts it and falls back to the template report. Test-set slices are never shown.
+
 ## Repository layout
 
 ```
 configs/splits/   frozen patient partition (byte-identical to Deliverable 2, hash-tested)
 docs/             project knowledge base (start at docs/INDEX.md)
 references/       original Deliverable 2 notebook (unmodified); private materials are git-ignored
+app/              Streamlit research workstation (M8)
 scripts/          command-line tools (environment, data preparation, model profiling)
 src/brainsight/   Python package shared by scripts, notebook and app
 tests/            pytest suite

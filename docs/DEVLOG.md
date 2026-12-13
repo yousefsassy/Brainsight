@@ -3,6 +3,37 @@
 Newest first. One entry per working session: what changed, evidence, open items. Results are never
 written here before they exist in saved run outputs.
 
+## 2026-12-13 — M8 Streamlit app, static implementation on `app-development` (Claude Code)
+
+**Done (static only; M5 queue running: A3 s42 at epoch 18 at session start, 18.5 GiB RAM free, commit
+20.7 / 31.9 GiB)**
+- Branch `app-development` created at `af3f250` (no file switch) and pushed; frozen training, model and
+  data code and configs verified identical to `b4d1ec4` (`git diff --stat b4d1ec4 -- src/brainsight/training
+  src/brainsight/models src/brainsight/data configs` empty).
+- `app/`: entry with hidden navigation and a sidebar system panel (queue state, current run, checkpoint
+  count, device and LLM policy); five pages in `app/views/` (Overview, MRI Analysis, Architecture
+  Comparison, Experimental Results, Reporting); `services.py` (all caching, bounded model cache, loopback
+  LLM provider), `ui.py` + `theme.css` (PACS-style viewports, readouts, tables, chips; D-029).
+- `brainsight.experiments` (torch-free run discovery: completed / running / interrupted / failed /
+  incomplete / unreadable, tolerant metrics reader, queue lock check), `brainsight.examples`
+  (validation slices of the frozen split only), `quantification.agreement_overlay` (TP/FP/FN) (D-027).
+- **Defect found in M6:** `validate_image` rejected identical-channel slices, i.e. every slice of the 6
+  FLAIR-only patients, 2 of them in validation. Now a warning (D-026); test updated.
+- Streamlit declared in a non-default `app` group; `uv lock` added 19 packages (streamlit 1.68.0, altair
+  6.4.0, …) and changed no existing pin; `requirements.txt` unchanged. Nothing installed.
+- Tests written, **not run**: `tests/test_experiments.py`, `tests/test_app.py` (AppTest page smoke
+  tests, partial-log tolerance, no checkpoint upload, loopback-only LLM, validation-only examples,
+  end-to-end validation slice → report), plus additions to `test_inference.py` and
+  `test_quantification.py`.
+- Static checks run: `ruff check .` and `ruff format --check .` pass (the old `docs/INDEX.md` snippet
+  finding is fixed); `py_compile` of all app files and new tests; an AST check that every
+  `brainsight.*` name and every `ui.`/`services.` attribute used by the app exists (0 unresolved; it
+  flagged both names planted to test it). UI references (3 images, not 4) inspected once.
+
+**Not done / open**
+- The app has never been launched, rendered or run with real inference; no screenshots exist.
+- Post-training checklist: docs/INDEX.md. Decisions D-026–D-029 need review.
+
 ## 2026-12-13 — M6 quantification + M7 reporting, implemented; runtime checks deferred (Claude Code)
 
 **Done (static only)**

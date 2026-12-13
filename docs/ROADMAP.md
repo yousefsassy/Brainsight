@@ -13,7 +13,7 @@ the previous one is accepted and explicitly authorized.
 | M5 Experiments | Train in-scope models × 3 seeds; evaluate; single test evaluation; statistics; figures | **Training queue running** (test evaluation needs separate authorization) | Results tables reproducible from saved runs |
 | M6 Quantification & reliability | Mask geometry, quantification metrics, calibration, disagreement, optional MC dropout | **Implemented, runtime tests pending** (D-025); calibration and MC dropout deferred to after M5 | Unit tests on synthetic masks; evaluation tables |
 | M7 Reporting | Findings schema, template report, optional grounded LLM report with consistency checks | **Implemented, runtime tests pending** (D-025); real LLM inference unverified | Factual-consistency evaluation; works offline |
-| M8 Streamlit app | Real inference with released checkpoints | Not started | App runs from a clean checkout following README |
+| M8 Streamlit app | Real inference with released checkpoints | **Implemented (static checks only), runtime tests pending** (D-026–D-029) | App runs from a clean checkout following README |
 | M9 Delivery | Final notebook, academic report (template G-2), ZIP, checkpoint release | Not started | Clean-clone reproduction check |
 
 ## Scope tiers

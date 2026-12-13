@@ -15,7 +15,7 @@ MRI slice (3 × 256 × 256, uint8 TIFF)
   → quantification from the predicted mask (pixels, % of image)           [M6]
   → reliability: classification/segmentation agreement, optional MC dropout [M6]
   → structured findings (JSON) → template report (always) / LLM report (optional, validated) [M7]
-  → Streamlit app (upload or pick a test slice, show overlay, measures, report) [M8]
+  → Streamlit app (upload or pick a validation slice, show overlay, measures, report) [M8]
 ```
 
 The deep learning model is the core; quantification is deterministic geometry; the LLM only rephrases

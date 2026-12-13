@@ -14,6 +14,7 @@ from brainsight.data import LGGSliceDataset, PreprocessConfig, load_split
 from brainsight.data.dataset import load_tiff_pair
 from brainsight.data.index import data_dir, kagglehub_root
 from brainsight.inference import (
+    FLAIR,
     UnsupportedImageError,
     input_warnings,
     list_checkpoints,
@@ -81,9 +82,10 @@ def test_validate_image_rejects_non_mri():
         validate_image(fake_slice().astype(np.float32))
     with pytest.raises(UnsupportedImageError):
         validate_image(np.zeros((512, 512, 3), np.uint8))
-    gray = np.repeat(fake_slice()[..., :1], 3, axis=-1)  # grayscale copied into RGB
-    with pytest.raises(UnsupportedImageError, match="identical"):
-        validate_image(gray)
+    # FLAIR-only dataset slices have identical channels: accepted with a warning (D-026)
+    gray = np.repeat(fake_slice()[..., FLAIR : FLAIR + 1], 3, axis=-1)
+    assert validate_image(gray) is gray
+    assert any("identical" in w for w in input_warnings(gray))
 
 
 def test_input_warning_for_photo_like_image():

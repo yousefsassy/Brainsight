@@ -18,6 +18,7 @@ from brainsight.quantification.measures import (
     region_measures,
 )
 from brainsight.quantification.visualize import (
+    agreement_overlay,
     attention_overlay,
     boxes_and_centroids,
     contour,
@@ -29,6 +30,7 @@ from brainsight.quantification.visualize import (
 )
 
 __all__ = [
+    "agreement_overlay",
     "CONNECTIVITY",
     "UNITS",
     "as_mask",

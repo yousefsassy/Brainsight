@@ -27,6 +27,11 @@ dev = [
     "pytest>=8.3",
     "ruff>=0.8",
 ]
+# M8 Streamlit app: `uv sync --group app` (not a default group, so `uv run` never installs it
+# implicitly into the training environment; D-027)
+app = [
+    "streamlit>=1.50",
+]
 
 [build-system]
 requires = ["hatchling>=1.25"]

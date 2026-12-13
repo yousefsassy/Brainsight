@@ -34,6 +34,17 @@ def overlay(image: np.ndarray, mask: np.ndarray, color=RED, alpha: float = 0.45)
     return out.round().astype(np.uint8)
 
 
+def agreement_overlay(
+    image: np.ndarray, pred: np.ndarray, truth: np.ndarray, colors=(CYAN, RED, YELLOW), alpha=0.6
+) -> np.ndarray:
+    """FLAIR with true positive, false positive and false negative pixels of ``pred``."""
+    out = flair(image).astype(np.float32)
+    p, t = as_mask(pred), as_mask(truth)
+    for m, color in zip((p & t, p & ~t, ~p & t), colors, strict=True):
+        out[m] = (1 - alpha) * out[m] + alpha * np.asarray(color, np.float32)
+    return out.round().astype(np.uint8)
+
+
 def contour(image: np.ndarray, mask: np.ndarray, color=YELLOW) -> np.ndarray:
     out = flair(image)
     out[boundary(mask)] = color

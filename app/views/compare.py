@@ -1,0 +1,237 @@
+"""Page 3: several checkpoints on the same validation slice, side by side."""
+
+from __future__ import annotations
+
+import services
+import streamlit as st
+import ui
+
+from brainsight.inference import CHANNELS, FLAIR
+from brainsight.models import ARCHITECTURES, count_parameters
+from brainsight.quantification import (
+    agreement_overlay,
+    attention_overlay,
+    compare_masks,
+    measure_mask,
+    overlay,
+)
+
+MAX_MODELS = 5
+REPEATS = 3
+
+ui.page_header(
+    "03 · Architecture Comparison",
+    "Same slice, several models",
+    "Each checkpoint processes the identical validation slice with the preprocessing recorded in "
+    "that checkpoint. One slice illustrates behaviour; it does not rank architectures — "
+    "validation-set metrics are on the Experimental Results page.",
+    ui.chip("validation data only", "info"),
+)
+
+c_slice, c_models, c_view = st.columns([1.1, 1.5, 1], gap="medium")
+picked = None
+with c_slice:
+    ui.section("Validation slice")
+    try:
+        picked = services.pick_example("cmp")
+    except Exception as exc:
+        ui.note("error", "Validation slices unavailable", f"{type(exc).__name__}: {exc}")
+with c_models:
+    ui.section("Checkpoints")
+    include_all = st.toggle("Include development and incomplete checkpoints", key="cmp_all")
+    rows = {r["run_dir"]: r for r in services.checkpoints(include_all)}
+    default = []
+    for r in rows.values():  # one checkpoint per architecture (lowest seed), none preferred
+        if r["arch"] not in {rows[k]["arch"] for k in default}:
+            default.append(r["run_dir"])
+    selected = st.multiselect(
+        f"Models (up to {MAX_MODELS})",
+        list(rows),
+        default=default[:MAX_MODELS],
+        format_func=lambda k: services.checkpoint_label(rows[k]),
+        max_selections=MAX_MODELS,
+        key="cmp_sel",
+    )
+    if not rows:
+        ui.note("info", "No loadable checkpoint", "Completed M5 runs appear here automatically.")
+    st.caption(
+        f"Models run one after another on CPU (at most {services.MAX_MODELS} kept in memory). "
+        f"Latency: median of {REPEATS} timed passes after one warm-up, preprocessing included."
+    )
+with c_view:
+    ui.section("Display")
+    seq = st.segmented_control(
+        "Sequence", [0, 1, 2], format_func=CHANNELS.__getitem__, default=FLAIR, key="cmp_seq"
+    )
+    seq = FLAIR if seq is None else seq
+    threshold = st.slider("Mask threshold · p >", 0.05, 0.95, 0.5, 0.05, key="cmp_thr")
+    attention = st.toggle("Attention maps (A2, A4, A5)", key="cmp_attn")
+    run = st.button(
+        "Run comparison",
+        type="primary",
+        disabled=picked is None or not selected,
+        icon=":material/play_arrow:",
+    )
+
+if run:
+    row, image, truth = picked
+    results, progress = [], st.progress(0.0, text="Preparing …")
+    for i, key in enumerate(selected):
+        ckpt = rows[key]
+        progress.progress(i / len(selected), text=f"{ckpt['arch']} seed {ckpt['seed']} …")
+        try:
+            loaded = services.load(ckpt)
+            gates = ARCHITECTURES[ckpt["arch"]].attention_gates
+            pred, ms = services.infer(loaded, image, attention and gates, repeats=REPEATS)
+            params = count_parameters(loaded.model)
+        except Exception as exc:
+            results.append({"ckpt": ckpt, "error": f"{type(exc).__name__}: {exc}"})
+        else:
+            results.append({"ckpt": ckpt, "pred": pred, "ms": ms, "params": params})
+        finally:
+            loaded = None  # the bounded cache keeps at most MAX_MODELS networks alive
+    progress.empty()
+    st.session_state["comparison"] = {
+        "source": f"{row['patient_id']}_{row['slice_index']}.tif",
+        "image": image,
+        "truth": truth,
+        "results": results,
+    }
+
+comparison = st.session_state.get("comparison")
+if comparison is None:
+    ui.note(
+        "info",
+        "No comparison yet",
+        "Choose a validation slice and checkpoints, then run the comparison.",
+    )
+    st.stop()
+
+image, truth = comparison["image"], comparison["truth"]
+base = ui.sequence_view(image, seq)
+name = CHANNELS[seq]
+ui.section("Reference", comparison["source"])
+ui.grid(
+    [
+        ui.viewport(
+            base, f"Input · {name}", "input", "256×256 px", {"tl": f"{name}\nchannel {seq}"}
+        ),
+        ui.viewport(
+            overlay(base, truth, color=ui.RGB["amber"]),
+            "Expert annotation",
+            "truth",
+            "ground truth",
+            {"tl": f"{int(truth.sum()):,} px²"},
+        ),
+    ],
+    4,
+)
+
+done = [r for r in comparison["results"] if "pred" in r]
+for r in comparison["results"]:
+    if "error" in r:
+        ui.note("error", f"{r['ckpt']['arch']} seed {r['ckpt']['seed']} failed", r["error"])
+if not done:
+    st.stop()
+
+measured = []
+for r in done:
+    pred = services.at_threshold(r["pred"], threshold)
+    measured.append((r, pred, measure_mask(pred.mask), compare_masks(pred.mask, truth)))
+
+cols = max(len(done), 2)
+ui.section("Predictions", f"p > {threshold:.2f}")
+ui.grid(
+    [
+        ui.viewport(
+            overlay(base, pred.mask, color=ui.RGB["teal"]),
+            f"{r['ckpt']['arch']} · seed {r['ckpt']['seed']}",
+            "pred",
+            ARCHITECTURES[r["ckpt"]["arch"]].name,
+            {"tl": f"{m['foreground']['area_px']:,} px²", "br": f"Dice {cmp['dice']:.3f}"},
+        )
+        for r, pred, m, cmp in measured
+    ],
+    cols,
+)
+ui.section("Agreement with annotation")
+ui.grid(
+    [
+        ui.viewport(
+            agreement_overlay(
+                base, pred.mask, truth, colors=(ui.RGB["teal"], ui.RGB["coral"], ui.RGB["violet"])
+            ),
+            f"{r['ckpt']['arch']} · TP FP FN",
+            "error",
+            f"IoU {cmp['iou']:.3f}",
+            {"tl": f"Δ area {cmp['area_difference_px']:+,} px²"},
+        )
+        for r, pred, m, cmp in measured
+    ],
+    cols,
+)
+ui.legend(
+    [
+        ("true positive", ui.TEAL),
+        ("false positive", ui.CORAL),
+        ("false negative", ui.VIOLET),
+        ("annotation", ui.AMBER),
+    ]
+)
+if any(pred.attention for _, pred, _, _ in measured):
+    ui.section("Attention gates", "finest gate (256 px); visualises weighting, not reasoning")
+    ui.grid(
+        [
+            ui.viewport(
+                attention_overlay(base, pred.attention[0]) if pred.attention else None,
+                f"{r['ckpt']['arch']} · α 256 px",
+                "attn",
+                empty="No attention gates in this architecture"
+                if not ARCHITECTURES[r["ckpt"]["arch"]].attention_gates
+                else "Not computed",
+            )
+            for r, pred, _, _ in measured
+        ],
+        cols,
+    )
+
+ui.section("Measurements", "this slice only")
+ui.table(
+    [
+        "Model",
+        "Seed · epoch",
+        "Checkpoint",
+        "Parameters",
+        "Latency ms",
+        "Area px²",
+        "Dice",
+        "IoU",
+        "Centroid dist. px",
+        "Regions",
+        "Classifier p",
+        "Val pDice (training)",
+    ],
+    [
+        [
+            f"{r['ckpt']['arch']} {ARCHITECTURES[r['ckpt']['arch']].name}",
+            f"{r['ckpt']['seed']} · {pred.provenance['epoch']}",
+            services.checkpoint_kind(r["ckpt"]),
+            ui.fmt(r["params"]),
+            ui.fmt(r["ms"], 1),
+            ui.fmt(m["foreground"]["area_px"]),
+            ui.fmt(cmp["dice"], 4),
+            ui.fmt(cmp["iou"], 4),
+            ui.fmt(cmp["centroid_distance_px"], 1),
+            ui.fmt(m["n_components"]),
+            ui.fmt(pred.cls_probability, 3),
+            ui.fmt(r["ckpt"]["best_patient_dice"], 4),
+        ]
+        for r, pred, m, cmp in measured
+    ],
+    numeric={3, 4, 5, 6, 7, 8, 9, 10, 11},
+)
+st.caption(
+    "Latency is CPU wall-clock time on this machine for one slice. Classifier p is the raw A5 "
+    "slice-level output (— for models without a classifier). Val pDice is the checkpoint's "
+    "patient-level validation Dice from training, independent of this slice."
+)
