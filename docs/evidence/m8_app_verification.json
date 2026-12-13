@@ -1,0 +1,179 @@
+{
+  "session": "2026-12-13, Prompt #003D, branch app-development, base commit de60b48",
+  "method": "Streamlit 1.68 app launched locally; pages driven in the Claude desktop browser pane and in headless Edge (CDP); numbers below were read from the running app or measured with Get-Process / scripts in this session",
+  "data": "validation subset only; the test subset was not listed, loaded or evaluated",
+  "tests": {
+    "command": "uv run --group app pytest",
+    "result": "see final run in DEVLOG",
+    "ruff": "check and format clean"
+  },
+  "defects_fixed": [
+    "test_app: AppTest replaced sys.modules['__main__'], so a later DataLoader worker test (Windows spawn) re-imported the app and failed (1 failure in the full suite)",
+    "reporting: count words quoted from findings warnings ('all three channels are identical') made a real qwen3:8b narrative fail validation",
+    "report page: structured findings were hidden until a report existed (st.stop before them)",
+    "results page: 'running' caption shown with no run running; completion matrix in queue order; table and readout values wrapped mid-number"
+  ],
+  "inference": [
+    {
+      "source": "app (browser)",
+      "checkpoint": "A2 s43 epoch 41",
+      "device": "cpu",
+      "slice": "TCGA_HT_7879_19981009 slice 13",
+      "pred_px2": 2081,
+      "annotated_px2": 2182,
+      "dice": 0.9477,
+      "iou": 0.9006,
+      "latency_ms": "74-79"
+    },
+    {
+      "source": "app (browser)",
+      "checkpoint": "A2 s43",
+      "device": "cpu",
+      "slice": "TCGA_DU_7013_19860523 slice 20 (FLAIR-only, warning shown)",
+      "pred_px2": 339,
+      "annotated_px2": 1460,
+      "dice": 0.372,
+      "latency_ms": 69
+    },
+    {
+      "source": "app (browser)",
+      "checkpoint": "A5 s44 epoch 47",
+      "device": "cuda",
+      "slice": "TCGA_DU_7013_19860523 slice 20",
+      "pred_px2": 0,
+      "max_probability": 0.001,
+      "classifier_p": 0.001,
+      "agreement": "negative agreement",
+      "latency_ms": 8
+    },
+    {
+      "source": "app (browser)",
+      "checkpoint": "A1 s42",
+      "device": "cpu",
+      "slice": "TCGA_CS_5396_20010302 slice 12",
+      "pred_px2": 0,
+      "latency_ms": 67.7
+    }
+  ],
+  "comparison_TCGA_HT_7879_slice13": {
+    "source": "scratch script on bundle checkpoints/m5, CPU, median of 5 forward passes after warm-up (pixel counts and Dice equal the app's comparison page)",
+    "rows": [
+      {
+        "arch": "A1",
+        "seed": 42,
+        "epoch": 59,
+        "pred_px2": 2157,
+        "dice": 0.944,
+        "iou": 0.8939,
+        "cpu_ms": 70.1
+      },
+      {
+        "arch": "A2",
+        "seed": 43,
+        "epoch": 41,
+        "pred_px2": 2081,
+        "dice": 0.9477,
+        "iou": 0.9006,
+        "cpu_ms": 81.3
+      },
+      {
+        "arch": "A3",
+        "seed": 43,
+        "epoch": 37,
+        "pred_px2": 2094,
+        "dice": 0.9514,
+        "iou": 0.9072,
+        "cpu_ms": 75.0
+      },
+      {
+        "arch": "A4",
+        "seed": 44,
+        "epoch": 38,
+        "pred_px2": 2193,
+        "dice": 0.9408,
+        "iou": 0.8882,
+        "cpu_ms": 79.5
+      },
+      {
+        "arch": "A5",
+        "seed": 44,
+        "epoch": 47,
+        "pred_px2": 1995,
+        "dice": 0.9342,
+        "iou": 0.8765,
+        "classifier_p": 0.587,
+        "cpu_ms": 82.2
+      }
+    ],
+    "app_cpu_latency_range_ms": "65.9-84.5"
+  },
+  "comparison_note": "one slice illustrates behaviour; it does not rank architectures",
+  "reporting": {
+    "template": "generated; downloads served as findings JSON (3069 B), report .md (2436 B), mask PNG, overlay PNG (valid PNG signatures, patient-derived file names)",
+    "llm_real": "qwen3:8b via Ollama at 127.0.0.1:11434: A2 HT_7879 narrative accepted and labelled 'LLM-generated'; A5 DU_7013 narrative rejected before the D-035 fix ('three' from the warning) and shown as template with the reason",
+    "llm_unreachable": "BRAINSIGHT_LLM_BASE_URL=http://127.0.0.1:11999/v1 (connection refused, Ollama itself left running): template report with 'LLM unavailable: URLError ... [WinError 10061]'"
+  },
+  "input_handling": {
+    "upload_invalid": "single-channel 128x128 TIFF -> 'File not accepted: expected a 3-channel TIFF, got mode L'; Run disabled",
+    "upload_valid_synthetic": "blank 256x256x3 TIFF accepted, inference ran (empty mask), annotation toggle disabled",
+    "no_checkpoints": "every page renders with an empty runs directory (tests/test_app.py)"
+  },
+  "memory_private_MiB": {
+    "streamlit_after_one_model_plus_cuda_init": 1574,
+    "after_five_model_comparison_cache_2": 1688,
+    "after_all_pages_llm_gpu_and_comparison": 1779,
+    "fresh_server_after_five_model_comparison": 1649,
+    "ollama_llama_server_with_qwen3_8b_loaded": 6453,
+    "free_commit_GB_min_observed": 2.7,
+    "note": "no page file: app + loaded qwen3:8b + headless browser left 2.7 GB commit; Ollama unloads the model after its keep-alive (13.8 GB free afterwards)"
+  },
+  "portability": {
+    "bundle": "checkpoints/m5: 5 runs (A1 s42, A2 s43, A3 s43, A4 s44, A5 s44), 20 files, 167.8 MiB, verify OK",
+    "best_pt_keys": [
+      "data",
+      "device",
+      "epoch",
+      "experiment",
+      "format",
+      "git",
+      "kind",
+      "metrics",
+      "model_config",
+      "preprocess",
+      "state_dict",
+      "train_config"
+    ],
+    "cpu_only": "CUDA_VISIBLE_DEVICES=-1: torch.cuda.is_available() False; A2 from the bundle predicted 2081 px2 on HT_7879 slice 13 (same as the app)",
+    "tamper": "one byte changed in a copy of A2 best.pt: verify -> 'changed: .../best.pt'; app loader -> ValueError; start_app.bat exits 1",
+    "launcher": "start_app.bat with BRAINSIGHT_RUNS_DIR=checkpoints\\m5: bundle verified, app served 5 checkpoints, A2 inference ran"
+  },
+  "screenshots": "data/screenshots/m8/*.png (git-ignored: patient-derived images, not committed)",
+  "flair_only_TCGA_DU_7013_slice20_script": [
+    {
+      "arch": "A1",
+      "pred_px2": 213,
+      "dice": 0.2546
+    },
+    {
+      "arch": "A2",
+      "pred_px2": 339,
+      "dice": 0.3724
+    },
+    {
+      "arch": "A3",
+      "pred_px2": 658,
+      "dice": 0.6166
+    },
+    {
+      "arch": "A4",
+      "pred_px2": 935,
+      "dice": 0.7557
+    },
+    {
+      "arch": "A5",
+      "pred_px2": 0,
+      "dice": 0.0,
+      "classifier_p": 0.001
+    }
+  ]
+}

@@ -4,18 +4,18 @@
 
 | | |
 |---|---|
-| Milestone | **M5 training complete (15/15), M6 + M7 runtime-verified** on branch `app-development` (Prompt #003C, D-030–D-032). M8 Streamlit app implemented, **not yet launched or tested**. M0–M4 accepted. Test evaluation needs separate authorization. |
-| Last update | 2026-12-13 (post-training verification session) |
-| Code | `brainsight.data`, `.models` (A1–A5), `.training`, `.inference`, `.quantification`, `.reporting`, `.experiments` (torch-free run reader), `.examples` (validation slices), `.reproducibility`; `app/` (Streamlit); 129 tests pass, 1 skipped (`test_app.py` needs `uv sync --group app`) |
+| Milestone | **M8 app runtime-verified in a browser and redesigned** on branch `app-development` (Prompt #003D, D-033–D-035); awaiting the team's screenshot review. M5 complete (15/15), M6 + M7 runtime-verified (#003C). M0–M4 accepted. Test evaluation needs separate authorization. |
+| Last update | 2026-12-13 (M8 runtime verification session, #003D) |
+| Code | `brainsight.data`, `.models` (A1–A5), `.training`, `.inference`, `.quantification`, `.reporting`, `.experiments` (torch-free run reader), `.examples` (validation slices), `.reproducibility`; `app/` (Streamlit, default model A2: D-033); `scripts/export_models.py` + `scripts/start_app.bat` (bundle, D-034); 142 tests pass with `uv run --group app pytest` |
 | Data | Verified dataset v2, cache `data/cache/lgg_v2_slices.npz`. Evidence: `docs/evidence/m1_*.json` |
-| Models / results | 15 M5 runs in `runs/` (git-ignored). Validation-only comparison: `docs/evidence/m5_validation_comparison.json` (`scripts/compare_m5.py`); checkpoint reload: `m5_checkpoint_reload.json`; M6/M7: `m6_m7_integration*.json`, `m7_llm_reports.json`. Ranking by mean validation patient Dice A3 0.8479 ≈ A2 0.8477 > A4 0.8443 > A1 0.8398 > A5 0.8182 (D-032; differences A2–A4 within one SD). No test-set numbers exist. |
-| Pending team decisions | Review D-020/D-021 (M4), D-022–D-026, D-030–D-032; D-004; authorization for the single test evaluation |
-| Next step | M8 checklist steps 5–7 below (install the `app` group, app tests, hand check of every page, memory), then merge `app-development` into `main` |
+| Models / results | 15 M5 runs in `runs/` (git-ignored). Validation-only comparison: `docs/evidence/m5_validation_comparison.json` (`scripts/compare_m5.py`); checkpoint reload: `m5_checkpoint_reload.json`; M6/M7: `m6_m7_integration*.json`, `m7_llm_reports.json`. Ranking by mean validation patient Dice A3 0.8479 ≈ A2 0.8477 > A4 0.8443 > A1 0.8398 > A5 0.8182 (D-032; differences A2–A4 within one SD). No test-set numbers exist. M8 app evidence: `m8_app_verification.json`; screenshots (patient-derived) in git-ignored `data/screenshots/m8/`. |
+| Pending team decisions | Review D-020/D-021 (M4), D-022–D-026, D-030–D-035; D-004; M8 screenshot review; authorization for the single test evaluation |
+| Next step | Team reviews the M8 screenshots; on acceptance merge `app-development` into `main`. Then, only with authorization: the single test evaluation of the frozen configurations and the final notebook |
 
 **Memory rule:** this PC has no page file (commit limit = RAM). Run one heavyweight process at a time
 (training, pytest, inference, Ollama). Check free commit: `(Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory/1MB` (GB).
 
-### Post-training verification checklist (steps 1–4 done 2026-12-13, see DEVLOG; steps 5–7 pending)
+### Post-training verification checklist (all steps done 2026-12-13, see DEVLOG)
 
 1. `uv run pytest tests/test_inference.py tests/test_quantification.py tests/test_reporting.py`
    (CPU; then the full `uv run pytest`).

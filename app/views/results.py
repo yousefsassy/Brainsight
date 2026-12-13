@@ -16,8 +16,6 @@ import services
 import streamlit as st
 import ui
 
-STATUS_ORDER = ["completed", "running", "interrupted", "failed", "incomplete", "unreadable"]
-
 rows = services.runs()
 active = services.training_active()
 ui.page_header(
@@ -33,10 +31,26 @@ if not rows:
     )
     st.stop()
 
-counts = Counter(r["status"] for r in rows)
+main = [r for r in rows if not r["development"]]
+counts = Counter(r["status"] for r in main)
+done = [r for r in main if r["status"] == "completed"]
+by_arch = {a: [r for r in done if r["arch"] == a] for a in sorted({r["arch"] for r in done})}
+pdice = {a: statistics.mean(r["best_patient_dice"] for r in g) for a, g in by_arch.items()}
+top = max(pdice, key=pdice.get) if pdice else None
+problems = sum(counts[s] for s in ("failed", "interrupted", "incomplete", "unreadable"))
 ui.kpis(
-    [(str(counts[s]), f"{s} runs") for s in STATUS_ORDER if counts[s]]
-    + [(str(len(rows)), "run directories")]
+    [
+        (f"{counts['completed']} / {len(main)}", "main runs completed"),
+        (str(problems), "failed, interrupted or incomplete"),
+        (f"{top} {pdice[top]:.4f}" if top else "—", "highest mean validation patient Dice"),
+        (
+            f"{services.DEFAULT_ARCH} {pdice[services.DEFAULT_ARCH]:.4f}"
+            if services.DEFAULT_ARCH in pdice
+            else services.DEFAULT_ARCH,
+            "default model in the app (D-033)",
+        ),
+        ("not evaluated", "test set (16 patients)"),
+    ]
 )
 
 # ---- completion status against the M5 queue plan ------------------------------------------
@@ -50,7 +64,7 @@ latest = {}
 for r in sorted(rows, key=lambda r: r["run_dir"]):  # run directories start with a timestamp
     if not r["development"]:
         latest[(r["arch"], r["seed"])] = r
-archs = list(dict.fromkeys(p["arch"] for p in plan))
+archs = sorted({p["arch"] for p in plan})
 seeds = sorted({p["seed"] for p in plan})
 planned = {(p["arch"], p["seed"]) for p in plan}
 
@@ -99,7 +113,6 @@ for q in services.queue():
 ui.section("Architecture comparison", "completed M5 runs · best epoch by validation patient Dice")
 profile = services.evidence("m3_model_profile.json") or {}
 params = {b["arch"]: b["params"] for b in profile.get("benchmark", [])}
-done = [r for r in rows if r["status"] == "completed" and not r["development"]]
 
 
 def mean_sd(values: list[float]) -> str:
@@ -133,7 +146,6 @@ else:
             [
                 arch,
                 len(group),
-                ", ".join(str(r["seed"]) for r in group),
                 mean_sd([r["best_patient_dice"] for r in group]),
                 mean_sd(vals("global_dice")),
                 mean_sd(vals("iou")),
@@ -148,7 +160,6 @@ else:
         [
             "Arch",
             "n",
-            "Seeds",
             "Patient Dice",
             "Global Dice",
             "IoU",
@@ -159,18 +170,97 @@ else:
             "Train h (mean)",
         ],
         table,
-        numeric={1, 3, 4, 5, 6, 7, 8, 9, 10},
+        numeric={1, 2, 3, 4, 5, 6, 7, 8, 9},
+        highlight={i for i, r in enumerate(table) if r[0] == services.DEFAULT_ARCH},
     )
     st.caption(
-        "Mean ± sample SD over seeds; with one seed (n = 1) the single value is shown and no SD "
-        "is computed. Parameter counts are measured (M3 profile). Values are validation metrics "
-        "at each run's best epoch; they are not test results."
+        "Mean ± sample SD over seeds 42–44 (n per architecture); with one seed (n = 1) the "
+        "single value is shown and no SD is computed. Parameter counts are measured (M3 "
+        "profile). Values are validation metrics at each run's best epoch; they are not test "
+        "results. Highlighted: the app's default architecture."
     )
+
+    dots, notes = st.columns([1.25, 1], gap="large")
+    with dots:
+        seeds_df = pd.DataFrame(
+            [
+                {"arch": r["arch"], "seed": str(r["seed"]), "patient_dice": r["best_patient_dice"]}
+                for r in done
+            ]
+        )
+        means_df = pd.DataFrame([{"arch": a, "patient_dice": v} for a, v in pdice.items()])
+        present = list(pdice)
+        color = alt.Color(
+            "arch:N",
+            scale=alt.Scale(domain=present, range=[ui.ARCH_COLORS[a] for a in present]),
+            legend=None,
+        )
+        y = alt.Y("arch:N", title=None, sort=present)
+        x_scale = alt.Scale(zero=False, nice=False, padding=12)
+        seeds_layer = (
+            alt.Chart(seeds_df)
+            .mark_circle(size=70, opacity=0.85)
+            .encode(
+                x=alt.X("patient_dice:Q", title="validation patient Dice", scale=x_scale),
+                y=y,
+                color=color,
+                tooltip=["arch:N", "seed:N", alt.Tooltip("patient_dice:Q", format=".4f")],
+            )
+        )
+        mean_layer = (
+            alt.Chart(means_df)
+            .mark_tick(thickness=2, size=22, color=ui.TEXT)
+            .encode(x="patient_dice:Q", y=y, tooltip=[alt.Tooltip("patient_dice:Q", format=".4f")])
+        )
+        st.altair_chart(
+            ui.style_chart(
+                alt.layer(seeds_layer, mean_layer, title="Per-seed best validation patient Dice"),
+                height=200,
+            ),
+            theme=None,
+        )
+        st.caption("Dots: one per seed (42, 43, 44). White tick: mean over seeds.")
+    with notes:
+        ui.section("Reading the comparison", "validation only")
+
+        def delta(a: str, b: str) -> str:
+            return f"{pdice[a] - pdice[b]:+.4f}" if a in pdice and b in pdice else "—"
+
+        sds = [
+            statistics.stdev(r["best_patient_dice"] for r in g)
+            for g in by_arch.values()
+            if len(g) > 1
+        ]
+        sd = f"{statistics.mean(sds):.4f}" if sds else "—"
+        ranked = sorted(pdice, key=pdice.get, reverse=True)
+        a5_rank = (
+            "is the weakest segmenter"
+            if ranked and ranked[-1] == "A5"
+            else f"ranks {ranked.index('A5') + 1} of {len(ranked)}"
+            if "A5" in ranked
+            else "has no completed run"
+        )
+        st.markdown(
+            f"- **No clear winner among A2, A3 and A4.** Their means differ by less than the "
+            f"typical seed SD (mean SD {sd}); A1 trails A2 by "
+            f"{delta('A2', 'A1').lstrip('+')}. Three seeds cannot separate these statistically.\n"
+            f"- **Transformer bottleneck: limited effect.** A3 − A1 = {delta('A3', 'A1')}, "
+            f"A4 − A2 = {delta('A4', 'A2')}.\n"
+            f"- **Attention gates:** A2 − A1 = {delta('A2', 'A1')}, "
+            f"A4 − A3 = {delta('A4', 'A3')}.\n"
+            f"- **Multi-task A5 {a5_rank}** (A5 − A4 = {delta('A5', 'A4')}): adding the slice "
+            "classifier did not improve segmentation in this protocol, a negative result.\n"
+            "- **Default A2** is a practical choice (fewer parameters than A3, higher global Dice, "
+            "fewer empty-slice false positives), not evidence that A2 is superior."
+        )
 
 # ---- per-run table --------------------------------------------------------------------------
 ui.section("Per-run results")
 show_dev = st.toggle("Include development runs (pilots, smoke tests)", key="res_dev")
-listed = [r for r in rows if show_dev or not r["development"]]
+listed = sorted(
+    (r for r in rows if show_dev or not r["development"]),
+    key=lambda r: (r["development"], str(r["arch"]), r["seed"] or 0, r["run_dir"]),
+)
 ui.table(
     [
         "Experiment",
@@ -203,30 +293,21 @@ ui.table(
     numeric={2, 3, 4, 5, 6, 7, 8},
     raw={1},
 )
-st.caption(
-    "* running: best so far, provisional. Global Dice and IoU are available once a run finishes."
-)
+if any(r["status"] == "running" for r in listed):
+    st.caption(
+        "* running: best so far, provisional. Global Dice and IoU are available once a run "
+        "finishes."
+    )
 
 # ---- curves ---------------------------------------------------------------------------------
-ui.section("Training curves")
-labels = {
-    r["run_dir"]: f"{r['arch']} s{r['seed']} · {r['variant']} · {r['status']}" for r in listed
-}
-chosen = st.multiselect(
-    "Runs",
-    list(labels),
-    default=[k for k in labels if not next(r for r in listed if r["run_dir"] == k)["development"]],
-    format_func=labels.get,
-    key="res_runs",
-)
+ui.section("Training curves", "one panel per architecture · line style = seed")
 records = []
-for key in chosen:
-    r = next(x for x in listed if x["run_dir"] == key)
-    for rec in services.metrics(key):
+for r in listed:
+    for rec in services.metrics(r["run_dir"]):
         val = rec.get("validation") or {}
         records.append(
             {
-                "run": labels[key],
+                "run": f"{r['arch']} s{r['seed']} · {r['variant']}",
                 "arch": r["arch"],
                 "seed": str(r["seed"]),
                 "epoch": rec.get("epoch"),
@@ -239,56 +320,122 @@ for key in chosen:
             }
         )
 if not records:
-    ui.note("info", "No epochs recorded for the selected runs")
+    ui.note("info", "No epochs recorded yet")
 else:
     df = pd.DataFrame(records)
     present = [a for a in ui.ARCH_COLORS if a in set(df["arch"])]
     color = alt.Color(
         "arch:N",
         scale=alt.Scale(domain=present, range=[ui.ARCH_COLORS[a] for a in present]),
-        title="architecture",
+        legend=None,
     )
+    color_legend = alt.Color(
+        "arch:N",
+        scale=alt.Scale(domain=present, range=[ui.ARCH_COLORS[a] for a in present]),
+        legend=alt.Legend(orient="top", title=None),
+    )
+    dash = alt.StrokeDash("seed:N", title="seed", legend=alt.Legend(orient="top"))
+    panel_w = 196
 
-    def curve(y: str, title: str, log: bool = False, data: pd.DataFrame = df):
-        data = data.dropna(subset=[y])
-        scale = alt.Scale(type="log") if log else alt.Scale(zero=False)
+    def facets(layer, data: pd.DataFrame, title: str, height: int = 150):
+        """Small multiples: ``layer`` is built without data (Vega-Lite facets need it on top)."""
+        return ui.style_chart(
+            layer.properties(width=panel_w, height=height).facet(
+                column=alt.Column("arch:N", title=None, sort=present), data=data, title=title
+            ),
+            height=None,
+        )
+
+    def lines(y: str, y_title: str | None, scale: alt.Scale, data: pd.DataFrame | None = None):
+        # standalone charts (data given) need the architecture legend; facet panels are labelled
         return (
-            alt.Chart(data, title=title)
-            .mark_line(strokeWidth=1.6)
+            (alt.Chart() if data is None else alt.Chart(data))
+            .transform_filter(f"isValid(datum.{y})")
+            .mark_line(strokeWidth=1.5)
             .encode(
                 x=alt.X("epoch:Q", title="epoch"),
-                y=alt.Y(f"{y}:Q", title=None, scale=scale),
-                color=color,
-                strokeDash=alt.StrokeDash("seed:N", title="seed"),
+                y=alt.Y(
+                    f"{y}:Q",
+                    title=y_title,
+                    scale=scale,
+                    axis=alt.Axis(format=".0e", tickCount=4) if y == "lr" else alt.Axis(),
+                ),
+                color=color if data is None else color_legend,
+                strokeDash=dash,
                 detail="run:N",
-                tooltip=["run:N", "epoch:Q", alt.Tooltip(f"{y}:Q", format=".5g")],
+                tooltip=["run:N", "epoch:Q", alt.Tooltip(f"{y}:Q", format=".4f")],
             )
         )
 
-    left, right = st.columns(2, gap="medium")
-    with left:
-        st.altair_chart(ui.style_chart(curve("train_loss", "Training loss (BCE + Dice)")))
-        best_points = (
-            alt.Chart(df[df["best"]])
-            .mark_point(filled=True, size=46, shape="diamond")
-            .encode(
-                x="epoch:Q", y="val_dice:Q", color=color, tooltip=["run:N", "epoch:Q", "val_dice:Q"]
-            )
+    dice_scale = alt.Scale(domain=[0.6, 0.9], clamp=True)
+    best_points = (
+        alt.Chart()
+        .transform_filter("datum.best")
+        .mark_point(filled=True, size=40, shape="diamond", color=ui.TEXT)
+        .encode(
+            x="epoch:Q",
+            y=alt.Y("val_dice:Q", scale=dice_scale),
+            tooltip=["run:N", "epoch:Q", alt.Tooltip("val_dice:Q", format=".4f")],
         )
+    )
+    st.altair_chart(
+        facets(
+            alt.layer(lines("val_dice", "patient Dice", dice_scale), best_points),
+            df,
+            "Validation patient Dice (axis clipped to 0.6–0.9; ◆ selected epoch)",
+        ),
+        theme=None,
+    )
+    loss = df.melt(
+        id_vars=["run", "arch", "seed", "epoch"],
+        value_vars=["train_loss", "val_loss"],
+        var_name="split",
+        value_name="loss",
+    ).dropna(subset=["loss"])
+    loss["split"] = loss["split"].map({"train_loss": "train", "val_loss": "validation"})
+    loss_layer = (
+        alt.Chart()
+        .mark_line(strokeWidth=1.4)
+        .encode(
+            x=alt.X("epoch:Q", title="epoch"),
+            y=alt.Y("loss:Q", title="BCE + Dice", scale=alt.Scale(zero=False)),
+            color=alt.Color(
+                "split:N",
+                scale=alt.Scale(domain=["train", "validation"], range=[ui.MUTED, ui.TEAL]),
+                legend=alt.Legend(orient="top", title=None),
+            ),
+            detail="run:N",
+            tooltip=["run:N", "split:N", "epoch:Q", alt.Tooltip("loss:Q", format=".4f")],
+        )
+    )
+    st.altair_chart(
+        facets(loss_layer, loss, "Segmentation loss: training vs validation"), theme=None
+    )
+
+    left, right = st.columns(2, gap="large")
+    with left:
         st.altair_chart(
             ui.style_chart(
-                alt.layer(curve("val_dice", "Validation patient Dice (◆ best epoch)"), best_points)
-            )
+                lines("lr", None, alt.Scale(type="log"), df).properties(
+                    title="Learning rate (log scale; ReduceLROnPlateau)"
+                ),
+                height=200,
+            ),
+            theme=None,
         )
     with right:
-        st.altair_chart(ui.style_chart(curve("val_loss", "Validation loss (BCE + Dice)")))
-        st.altair_chart(ui.style_chart(curve("lr", "Learning rate (log scale)", log=True)))
-    if df["gamma"].notna().any():
-        st.altair_chart(
-            ui.style_chart(curve("gamma", "Transformer residual scale γ (A3–A5)"), height=200)
-        )
-    else:
-        st.caption("Transformer γ: no Transformer run (A3–A5) among the selected runs.")
+        if df["gamma"].notna().any():
+            st.altair_chart(
+                ui.style_chart(
+                    lines("gamma", None, alt.Scale(zero=False), df).properties(
+                        title="Transformer residual scale γ (A3–A5; initialised at 0)"
+                    ),
+                    height=200,
+                ),
+                theme=None,
+            )
+        else:
+            st.caption("Transformer γ: no Transformer run (A3–A5) recorded.")
 
 # ---- test set -------------------------------------------------------------------------------
 ui.section("Test set", "reserved for the final evaluation")

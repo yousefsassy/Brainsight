@@ -35,6 +35,7 @@ prov = pred.provenance
 active = services.training_active()
 provider, provider_problem = services.local_llm()
 llm_block = "disabled while training is active" if active else provider_problem
+current_findings = build_findings(pred, measure_mask(pred.mask), source_name=analysis["source"])
 
 left, right = st.columns([1, 1.7], gap="large")
 with left:
@@ -75,7 +76,7 @@ with left:
         disabled=engine == "llm" and bool(llm_block),
     )
     if generate:
-        findings = build_findings(pred, measure_mask(pred.mask), source_name=analysis["source"])
+        findings = current_findings
         # re-checked at click time: never call the LLM while training runs
         use_llm = engine == "llm" and provider is not None and not services.training_active()
         with st.spinner("Generating …" if not use_llm else f"Waiting for {model_name} …"):
@@ -86,9 +87,25 @@ with left:
             )
         st.session_state["report"] = {"for": analysis["id"], "findings": findings, "report": report}
 
-stored = st.session_state.get("report")
-if stored and stored["for"] != analysis["id"]:
-    stored = None  # built for an earlier analysis
+    stored = st.session_state.get("report")
+    if stored and stored["for"] != analysis["id"]:
+        stored = None  # built for an earlier analysis
+
+    shown = current_findings if stored is None else stored["findings"]
+    ui.section("Structured findings", f"schema {shown['schema_version']}")
+    fg = shown["measurements"]["foreground"]
+    ui.readouts(
+        [
+            ("Abnormality present", ui.fmt(shown["prediction"]["abnormality_present"]), "slice"),
+            ("Area", ui.fmt(fg["area_px"]), "px²"),
+            ("Coverage", ui.fmt(fg["percent_of_image"], 3), "% of image"),
+            ("Regions", ui.fmt(shown["measurements"]["n_components"]), ""),
+            ("Agreement", shown["agreement"]["state"].replace("_", " "), ""),
+            ("Warnings", str(len(shown["warnings"])), ""),
+        ]
+    )
+    with st.expander("Full findings JSON"):
+        st.json(shown, expanded=False)
 
 with right:
     if stored is None:
@@ -118,7 +135,7 @@ with right:
         "Not a clinically validated diagnosis. Measurements are in pixels; probabilities are raw "
         "model outputs.",
     )
-    with st.container(border=True):
+    with st.container(border=True, key="report_doc"):
         st.markdown(report.text)
 
     exported = services.at_threshold(analysis["pred"], findings["prediction"]["threshold"])
@@ -139,19 +156,3 @@ with right:
         f"{stem}_overlay.png",
         "image/png",
     )
-
-with left:
-    ui.section("Structured findings", f"schema {findings['schema_version']}")
-    fg = findings["measurements"]["foreground"]
-    ui.readouts(
-        [
-            ("Abnormality present", ui.fmt(findings["prediction"]["abnormality_present"]), "slice"),
-            ("Area", ui.fmt(fg["area_px"]), "px²"),
-            ("Coverage", ui.fmt(fg["percent_of_image"], 3), "% of image"),
-            ("Regions", ui.fmt(findings["measurements"]["n_components"]), ""),
-            ("Agreement", findings["agreement"]["state"].replace("_", " "), ""),
-            ("Warnings", str(len(findings["warnings"])), ""),
-        ]
-    )
-    with st.expander("Full findings JSON"):
-        st.json(findings, expanded=False)

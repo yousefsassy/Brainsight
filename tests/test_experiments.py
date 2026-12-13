@@ -91,3 +91,21 @@ def test_queue_current_run_is_running_even_when_quiet(tmp_path, monkeypatch):
     (tmp_path / "queue" / "q_status.json").write_text(json.dumps(status))
     monkeypatch.setattr(experiments, "queue_active", lambda root=None: True)
     assert experiments.discover_runs(tmp_path)[0]["status"] == "running"
+
+
+def test_bundle_manifest_detects_changes(tmp_path):
+    run = tmp_path / "run1"
+    run.mkdir()
+    weights = run / "best.pt"
+    weights.write_bytes(b"weights")
+    rel = "run1/best.pt"
+    entry = {"bytes": weights.stat().st_size, "sha256": experiments.sha256(weights)}
+    (tmp_path / experiments.MANIFEST).write_text(json.dumps({"files": {rel: entry}}))
+    assert experiments.verify_bundle(tmp_path) == []
+    assert experiments.manifest_sha256(weights, tmp_path) == entry["sha256"]
+    assert experiments.manifest_sha256(tmp_path / "other.pt", tmp_path) is None
+    weights.write_bytes(b"weightz")
+    assert experiments.verify_bundle(tmp_path) == [f"changed: {rel}"]
+    weights.unlink()
+    assert experiments.verify_bundle(tmp_path) == [f"missing: {rel}"]
+    assert experiments.verify_bundle(tmp_path / "run1")[0].startswith("no readable")

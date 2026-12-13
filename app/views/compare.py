@@ -40,15 +40,18 @@ with c_models:
     ui.section("Checkpoints")
     include_all = st.toggle("Include development and incomplete checkpoints", key="cmp_all")
     rows = {r["run_dir"]: r for r in services.checkpoints(include_all)}
-    default = []
-    for r in rows.values():  # one checkpoint per architecture (lowest seed), none preferred
-        if r["arch"] not in {rows[k]["arch"] for k in default}:
-            default.append(r["run_dir"])
+    # one checkpoint per architecture: its best validation seed (the M5 selection rule)
+    archs = sorted({r["arch"] for r in rows.values()})
+    default = [services.best_checkpoint(list(rows.values()), a)["run_dir"] for a in archs]
     selected = st.multiselect(
         f"Models (up to {MAX_MODELS})",
         list(rows),
         default=default[:MAX_MODELS],
-        format_func=lambda k: services.checkpoint_label(rows[k]),
+        format_func=lambda k: (
+            f"{rows[k]['arch']} · s{rows[k]['seed']}"
+            + ("" if services.checkpoint_kind(rows[k]) == "completed" else " · dev")
+        ),
+        help="Preselected: the best validation seed of each architecture.",
         max_selections=MAX_MODELS,
         key="cmp_sel",
     )
@@ -61,7 +64,12 @@ with c_models:
 with c_view:
     ui.section("Display")
     seq = st.segmented_control(
-        "Sequence", [0, 1, 2], format_func=CHANNELS.__getitem__, default=FLAIR, key="cmp_seq"
+        "Sequence",
+        [0, 1, 2],
+        format_func=ui.SEQ_SHORT.__getitem__,
+        default=FLAIR,
+        key="cmp_seq",
+        width="stretch",
     )
     seq = FLAIR if seq is None else seq
     threshold = st.slider("Mask threshold · p >", 0.05, 0.95, 0.5, 0.05, key="cmp_thr")
@@ -71,6 +79,7 @@ with c_view:
         type="primary",
         disabled=picked is None or not selected,
         icon=":material/play_arrow:",
+        width="stretch",
     )
 
 if run:
@@ -99,23 +108,20 @@ if run:
     }
 
 comparison = st.session_state.get("comparison")
-if comparison is None:
-    ui.note(
-        "info",
-        "No comparison yet",
-        "Choose a validation slice and checkpoints, then run the comparison.",
-    )
+if comparison is None and picked is None:
     st.stop()
-
-image, truth = comparison["image"], comparison["truth"]
+if comparison is None:  # preview of the chosen slice until a comparison exists
+    row, image, truth = picked
+    source = f"{row['patient_id']}_{row['slice_index']}.tif"
+else:
+    image, truth, source = comparison["image"], comparison["truth"], comparison["source"]
 base = ui.sequence_view(image, seq)
 name = CHANNELS[seq]
-ui.section("Reference", comparison["source"])
+cols = max(len(selected) if comparison is None else len(comparison["results"]), 4)
+ui.section("Reference", source)
 ui.grid(
     [
-        ui.viewport(
-            base, f"Input · {name}", "input", "256×256 px", {"tl": f"{name}\nchannel {seq}"}
-        ),
+        ui.viewport(base, f"Input · {name}", "input", "256 × 256 px", {"tl": name}),
         ui.viewport(
             overlay(base, truth, color=ui.RGB["amber"]),
             "Expert annotation",
@@ -124,8 +130,11 @@ ui.grid(
             {"tl": f"{int(truth.sum()):,} px²"},
         ),
     ],
-    4,
+    cols,
 )
+if comparison is None:
+    ui.note("info", "No comparison yet", "Choose checkpoints, then run the comparison.")
+    st.stop()
 
 done = [r for r in comparison["results"] if "pred" in r]
 for r in comparison["results"]:
@@ -139,7 +148,6 @@ for r in done:
     pred = services.at_threshold(r["pred"], threshold)
     measured.append((r, pred, measure_mask(pred.mask), compare_masks(pred.mask, truth)))
 
-cols = max(len(done), 2)
 ui.section("Predictions", f"p > {threshold:.2f}")
 ui.grid(
     [
@@ -147,7 +155,7 @@ ui.grid(
             overlay(base, pred.mask, color=ui.RGB["teal"]),
             f"{r['ckpt']['arch']} · seed {r['ckpt']['seed']}",
             "pred",
-            ARCHITECTURES[r["ckpt"]["arch"]].name,
+            f"ep {pred.provenance['epoch']}",
             {"tl": f"{m['foreground']['area_px']:,} px²", "br": f"Dice {cmp['dice']:.3f}"},
         )
         for r, pred, m, cmp in measured
@@ -213,7 +221,7 @@ ui.table(
     ],
     [
         [
-            f"{r['ckpt']['arch']} {ARCHITECTURES[r['ckpt']['arch']].name}",
+            r["ckpt"]["arch"],
             f"{r['ckpt']['seed']} · {pred.provenance['epoch']}",
             services.checkpoint_kind(r["ckpt"]),
             ui.fmt(r["params"]),
@@ -229,9 +237,13 @@ ui.table(
         for r, pred, m, cmp in measured
     ],
     numeric={3, 4, 5, 6, 7, 8, 9, 10, 11},
+    highlight={
+        i for i, (r, *_) in enumerate(measured) if r["ckpt"]["arch"] == services.DEFAULT_ARCH
+    },
 )
 st.caption(
     "Latency is CPU wall-clock time on this machine for one slice. Classifier p is the raw A5 "
     "slice-level output (— for models without a classifier). Val pDice is the checkpoint's "
-    "patient-level validation Dice from training, independent of this slice."
+    "patient-level validation Dice from training, independent of this slice. Highlighted: the "
+    "default architecture (A2)."
 )

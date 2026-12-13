@@ -16,7 +16,7 @@ Likelihood / impact: H, M, L. Owner "team" means a human decision is needed.
 | K-07 | GPU budget overrun | L | M | Measured ≈ 21 s/epoch compute for A1; full scope ≈ 7–25 GPU h; Colab fallback |
 | K-08 | Missing requirement details (report template, spec §3–4, deadlines) | M | H | Team obtains them (REQUIREMENTS.md G-1…G-6) before M9 planning |
 | K-09 | "Redo preprocessing" and "Double conf" misinterpreted | M | M | Ask the professor (Q-1, Q-2) before M1 closes |
-| K-10 | LLM report invents findings, grades or advice | M | H | LLM only rewrites a structured findings JSON; automatic consistency check of every number; template fallback; app works offline |
+| K-10 | LLM report invents findings, grades or advice | M | H | LLM only rewrites a structured findings JSON; every number must exist in the findings, areas and region counts must match their fields (D-035); forbidden-term filter; template fallback; app works offline. Residual: attribution of other numbers and the meaning of probability statements are not checked, so LLM narratives are labelled and the template stays the default |
 | K-11 | Patient data sent to external services | L | H | Only derived, non-identifying numbers may leave the machine; no images, IDs or metadata; local model preferred (decided in M7) |
 | K-12 | Dataset terms forbid redistribution of images | L | M | Check license in M1 before publishing figures/sample images in the app or repo |
 | K-13 | Package drift between Colab and local (e.g. pandas 2.2 in D2 vs 3.1 locally) | M | L | uv lock; port code with tests; record `env.json` per run |

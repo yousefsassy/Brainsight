@@ -36,6 +36,9 @@ html, body, .stApp, .stMarkdown, button, input, textarea, select { font-family: 
 [data-testid="stPageLink"] a { border-radius: 3px; padding: 0.3rem 0.55rem; }
 [data-testid="stPageLink"] a span { font-size: 0.88rem; }
 hr { border-color: var(--bs-line); }
+[data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li {
+  font-size: 0.875rem; line-height: 1.6; color: #c9d3de; }
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { font-size: 0.78rem; line-height: 1.5; color: var(--bs-muted); }
 code { font-family: var(--bs-mono); }
 
 .bs-brand { display:flex; gap:10px; align-items:center; padding:2px 4px 14px; }
@@ -66,6 +69,9 @@ code { font-family: var(--bs-mono); }
 .bs-sec em { font-style:normal; color:var(--bs-dim); letter-spacing:0.04em; text-transform:none; }
 
 .bs-grid { display:grid; grid-template-columns:repeat(var(--cols), minmax(0, 1fr)); gap:10px; }
+.bs-grid.hero > .bs-vp:first-child { grid-column:span 2; grid-row:span 2; }
+.bs-grid.hero > .bs-vp:first-child .bs-vp-h { height:29px; font-size:11.5px; }
+.bs-grid.hero > .bs-vp:first-child .bs-c { font-size:12px; }
 @media (max-width: 1100px) { .bs-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
 .bs-vp { background:#000; border:1px solid var(--bs-line); border-radius:3px; overflow:hidden; }
 .bs-vp-h { display:flex; align-items:center; gap:8px; height:25px; padding:0 9px; background:#0d151e;
@@ -91,14 +97,16 @@ code { font-family: var(--bs-mono); }
 .bs-ro th { text-align:left; font-weight:500; color:var(--bs-muted); padding:6px 8px 6px 0;
   border-top:1px solid var(--bs-line); white-space:nowrap; }
 .bs-ro td { text-align:right; font-family:var(--bs-mono); font-variant-numeric:tabular-nums;
-  color:var(--bs-text); padding:6px 0; border-top:1px solid var(--bs-line); }
+  color:var(--bs-text); padding:6px 0; border-top:1px solid var(--bs-line); white-space:nowrap; }
 .bs-ro td.u { color:var(--bs-dim); padding-left:8px; width:1%; white-space:nowrap; text-align:left; }
 
 .bs-table { width:100%; border-collapse:collapse; font-size:12.5px; }
 .bs-table th { text-align:left; font:600 10px/1.2 var(--bs-mono); letter-spacing:0.08em; text-transform:uppercase;
   color:var(--bs-dim); padding:7px 10px; border-bottom:1px solid var(--bs-line2); white-space:nowrap; }
 .bs-table td { padding:7px 10px; border-bottom:1px solid var(--bs-line); color:var(--bs-text); }
-.bs-table td.n { font-family:var(--bs-mono); font-variant-numeric:tabular-nums; text-align:right; }
+.bs-table td.n { font-family:var(--bs-mono); font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; }
+.bs-table tr.hl td { background:rgba(25,195,177,0.07); }
+.bs-table tr.hl td:first-child { box-shadow:inset 2px 0 0 var(--bs-teal); }
 .bs-table th.n { text-align:right; }
 .bs-table tr:hover td { background:#0f1822; }
 
@@ -143,3 +151,19 @@ code { font-family: var(--bs-mono); }
 .bs-doc { border:1px solid var(--bs-line); border-radius:3px; background:var(--bs-panel); padding:4px 22px 14px; }
 .bs-matrix td.cell { text-align:left; }
 .bs-matrix small { display:block; margin-top:3px; font:500 11px var(--bs-mono); color:var(--bs-muted); }
+
+.bs-strip { display:flex; flex-wrap:wrap; gap:6px 24px; padding:9px 12px; border:1px solid var(--bs-line);
+  border-radius:3px; background:var(--bs-panel); font:500 11.5px/1.5 var(--bs-mono); color:var(--bs-text); }
+.bs-strip span { overflow-wrap:anywhere; }
+.bs-strip i { font-style:normal; color:var(--bs-dim); margin-right:8px; text-transform:uppercase;
+  letter-spacing:0.08em; font-size:10px; }
+
+/* report document: compact print-like typography instead of Streamlit's large markdown headings */
+.st-key-report_doc { background:var(--bs-panel); padding:6px 22px 16px !important; }
+.st-key-report_doc h1 { font-size:1.15rem !important; font-weight:650; padding:10px 0 4px; letter-spacing:-0.01em; }
+.st-key-report_doc h2 { font:600 10.5px/1 var(--bs-mono) !important; letter-spacing:0.12em; text-transform:uppercase;
+  color:var(--bs-teal) !important; padding:18px 0 8px; border-bottom:1px solid var(--bs-line); margin-bottom:8px; }
+.st-key-report_doc h3 { font-size:0.9rem !important; padding:10px 0 4px; }
+.st-key-report_doc table { font-size:12.5px; width:100%; }
+.st-key-report_doc th, .st-key-report_doc td { padding:5px 10px !important; border-color:var(--bs-line) !important; }
+.st-key-report_doc blockquote { border-left:3px solid var(--bs-amber); color:var(--bs-muted); }

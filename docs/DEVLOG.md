@@ -3,6 +3,44 @@
 Newest first. One entry per working session: what changed, evidence, open items. Results are never
 written here before they exist in saved run outputs.
 
+## 2026-12-13 — M8 runtime verification, visual redesign, portability (Claude Code, Prompt #003D)
+
+No retraining, no change to frozen configurations, test subset not loaded. Evidence:
+`docs/evidence/m8_app_verification.json`. Screenshots of all five pages (patient-derived, 1600 px):
+git-ignored `data/screenshots/m8/`, not committed.
+
+**Tests:** `uv sync --group app` (Streamlit 1.68.0). First full run: 1 failure, `test_loader_workers_reproducible`
+(AppTest leaves the app script in `sys.modules["__main__"]`; a spawned DataLoader worker re-imported it).
+Fixed with an autouse fixture in `tests/test_app.py`. Final: 142 passed (`uv run --group app pytest`), ruff clean.
+
+**Browser check (every page, real checkpoints, validation slices):** Analysis on a normal slice
+(A2 s43, TCGA_HT_7879 slice 13: 2,081 vs 2,182 px² annotated, Dice 0.9477, CPU 74–79 ms) and the FLAIR-only
+patient (TCGA_DU_7013 slice 20: A2 339 px², Dice 0.372, warning shown; A5 s44 on GPU: empty mask, classifier
+p 0.001, "negative agreement", 8 ms); threshold, annotation toggle, attention maps (A2/A4/A5), measurements;
+invalid 1-channel TIFF rejected, synthetic 3-channel TIFF accepted. Comparison of the five best-validation
+seeds on HT_7879 slice 13: Dice A1 0.9440, A2 0.9477, A3 0.9514, A4 0.9408, A5 0.9342 (one slice, not a
+ranking). Results page: 15/15 completed, curves, LR, γ. Report: template, real `qwen3:8b` narrative
+(accepted, labelled), unreachable endpoint → template + reason; JSON/Markdown/PNG downloads served.
+
+**Defects fixed:** real LLM narrative rejected for the count word "three" quoted from a warning; report page
+hid the structured findings until a report existed; wrapped/truncated values and labels; Altair facet error;
+an inaccurate A1 statement on Results.
+
+**Design:** dense workstation layout: control rail + large hero viewport with outlines, tile grid,
+measurement readouts, provenance strip; comparison shows the reference row before running; Results reads
+the comparison honestly (no clear winner among A2/A3/A4, small Transformer effect, A5 lowest = negative
+multi-task result); compact report typography.
+
+**Decisions:** D-033 A2 default model (practical trade-off, all five selectable); D-034 inference bundle
+(`scripts/export_models.py`, `MANIFEST.json` SHA-256, the app refuses mismatches, `scripts/start_app.bat`);
+D-035 validator grounds px² areas and region counts in their own fields (other numbers: residual limit, K-10).
+
+**Memory (private bytes):** app 1.57 GB after one model + CUDA, 1.69 GB after five-model comparison (cache 2),
+1.78 GB after all pages; Ollama `qwen3:8b` adds 6.45 GB (free commit down to 2.7 GB). Bundle: 5 runs,
+167.8 MiB, verify OK; CPU-only load reproduces 2,081 px²; a tampered byte is refused by verify, app and launcher.
+
+**Open:** team screenshot review; CPU-only wheel install untested; merge to `main` after acceptance.
+
 ## 2026-12-13 — Post-training verification: M5 results, M6/M7 runtime checks, real LLM (Claude Code, Prompt #003C)
 
 **Training (queue `finished` 21:08:38; no retraining)**

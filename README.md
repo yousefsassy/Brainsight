@@ -59,6 +59,25 @@ exports). Checkpoints are discovered from finished runs in `runs/`; nothing can 
 slice. The local LLM is optional: start Ollama yourself (`ollama serve`, model `qwen3:8b`); the app
 never starts it and falls back to the template report. Test-set slices are never shown.
 
+**For teammates (Windows, no training needed).** The default model is A2 (D-033); all five stay
+selectable.
+
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/), clone this repository, and
+   download the dataset once (`uv run python scripts/prepare_data.py`; needed for validation slices,
+   not for uploads).
+2. Get the model bundle from the team share (never from Git) and unpack it to `checkpoints\m5\`
+   (it contains `MANIFEST.json`). It is produced with `uv run python scripts/export_models.py export`
+   and checked with `uv run python scripts/export_models.py verify checkpoints/m5`.
+3. Double-click `scripts\start_app.bat` (or run it from PowerShell). It verifies the bundle, installs
+   the app group and opens http://localhost:8501. Without a local `runs\` it uses `checkpoints\m5\`;
+   `BRAINSIGHT_RUNS_DIR` overrides both.
+
+No GPU is required: inference runs on CPU (about 70–85 ms per slice here) and the GPU option appears
+only when CUDA is available. The lock installs CUDA builds of PyTorch, which also run on CPU (a
+lighter CPU-only PyTorch install is possible but has not been tested). Ollama is optional: without it
+the deterministic template report is used and the reason is shown. Without checkpoints the app still
+opens and says that no checkpoint is loadable.
+
 ## Repository layout
 
 ```

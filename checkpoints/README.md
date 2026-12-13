@@ -1,12 +1,15 @@
 # checkpoints/ (local only, git-ignored)
 
-Selected model checkpoints used by evaluation, the final notebook and the Streamlit app.
-Location is overridable with `BRAINSIGHT_CHECKPOINT_DIR`. Raw per-run outputs go to `runs/`.
+Inference-only model bundles for the Streamlit app and teammates (D-034). Nothing here is committed;
+bundles are shared privately by the team, never published without approval.
 
-Checkpoints are distributed outside Git (e.g. a GitHub Release asset or shared drive). Each published
-checkpoint must be listed with its SHA-256, experiment name and source commit in
-`docs/EXPERIMENTAL_PROTOCOL.md` (section "Artifacts"). Naming convention:
-`<experiment_name>__best.pt` (see the experiment naming rules in that document).
+```powershell
+uv run python scripts/export_models.py export                 # checkpoints/m5: best validation seed per architecture
+uv run python scripts/export_models.py export --all-seeds --out checkpoints/m5_all
+uv run python scripts/export_models.py verify checkpoints/m5  # re-hash against MANIFEST.json
+```
 
-No checkpoints exist yet. The Deliverable 2 baseline checkpoint was saved to an ephemeral Colab
-path (`/content/BrainSight_UNet_best.pt`) and was not supplied with the reference materials.
+A bundle has the layout of `runs/` (one directory per run: `best.pt`, `config.json`, `summary.json`,
+`metrics.jsonl` without per-patient values) plus `MANIFEST.json` (SHA-256 and size of every file). Point
+the app at it with `BRAINSIGHT_RUNS_DIR`, or start `scripts\start_app.bat`, which uses `checkpoints\m5`
+when there is no local `runs\`. The app refuses a checkpoint whose hash differs from the manifest.

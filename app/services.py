@@ -21,6 +21,10 @@ from brainsight import experiments
 EVIDENCE = experiments.REPO_ROOT / "docs" / "evidence"
 QUEUE_PLAN = experiments.REPO_ROOT / "configs" / "queue" / "m5_main.toml"
 MAX_MODELS = 2  # bounded model cache: at most two networks held in memory at once
+# Initial selection (D-033): A2 is within 0.0002 of A3 in mean validation patient Dice with fewer
+# parameters, higher global Dice and fewer empty-slice false positives. A practical default, not a
+# claim that A2 is better; every architecture stays selectable.
+DEFAULT_ARCH = "A2"
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 
@@ -73,13 +77,19 @@ def checkpoints(include_all: bool = False) -> list[dict]:
     return sorted(rows, key=lambda r: (str(r["arch"]), r["development"], r["seed"] or 0))
 
 
-def checkpoint_label(row: dict) -> str:
+def best_checkpoint(rows: list[dict], arch: str) -> dict | None:
+    """The checkpoint of ``arch`` with the highest validation patient Dice (M5 selection rule)."""
+    group = [r for r in rows if r["arch"] == arch]
+    return max(group, key=lambda r: r["best_patient_dice"] or -1.0, default=None)
+
+
+def checkpoint_label(row: dict, arch: bool = True) -> str:
     dice = row["best_patient_dice"]
     dice = "—" if dice is None else f"{dice:.4f}"
-    return (
-        f"{row['arch']} · seed {row['seed']} · epoch {row['best_epoch']} · "
-        f"val pDice {dice} · {checkpoint_kind(row)} ({row['variant']})"
-    )
+    kind = checkpoint_kind(row)
+    extra = "" if kind == "completed" else f" · {kind} ({row['variant']})"
+    head = f"{row['arch']} · " if arch else ""
+    return f"{head}s{row['seed']} · ep {row['best_epoch']} · val {dice}{extra}"
 
 
 @st.cache_resource(max_entries=MAX_MODELS, show_spinner=False)
@@ -95,7 +105,12 @@ def load(row: dict, device: str = "cpu"):
     path = (Path(row["run_dir"]) / "best.pt").resolve()
     if not path.is_relative_to(experiments.runs_root()):
         raise ValueError(f"refusing a checkpoint outside the runs directory: {path}")
-    return _load(str(path), path.stat().st_mtime_ns, device)
+    loaded = _load(str(path), path.stat().st_mtime_ns, device)
+    expected = experiments.manifest_sha256(path)
+    if expected and loaded.provenance["checkpoint_sha256"] != expected:
+        _load.clear()
+        raise ValueError(f"{path.name} does not match the SHA-256 in {experiments.MANIFEST}")
+    return loaded
 
 
 def gpu_status() -> tuple[bool, str]:

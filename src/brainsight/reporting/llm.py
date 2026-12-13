@@ -89,6 +89,22 @@ _WORDS = [
     "twelve",
 ]
 _NUMBER_WORD = re.compile(rf"\b(?:{'|'.join(_WORDS)})\b", re.IGNORECASE)
+# field attribution: an area must be an area field, a region count the component count
+_AREA = re.compile(
+    r"(?<![\w.,])(\d+(?:,\d{3})*(?:\.\d+)?)\s*(?:px²|px2|px\^2|square pixels?)", re.IGNORECASE
+)
+_REGION_COUNT = re.compile(
+    rf"(?<![\w.,])(\d+|{'|'.join(_WORDS)})\s+(?:[a-z-]+\s+)?(?:regions?|components?)\b",
+    re.IGNORECASE,
+)
+
+
+def _field_values(obj, key: str) -> list[float]:
+    if isinstance(obj, dict):
+        return [v for k, x in obj.items() for v in ([x] if k == key else _field_values(x, key))]
+    if isinstance(obj, list):
+        return [v for x in obj for v in _field_values(x, key)]
+    return []
 
 
 def _grounded(token: str, allowed: list[float]) -> bool:
@@ -164,8 +180,9 @@ def _allowed_numbers(obj) -> list[float]:
         return []
     if isinstance(obj, int | float):
         return [float(obj), float(obj) * 100] if 0 <= obj <= 1 else [float(obj)]
-    if isinstance(obj, str):
-        return [float(x) for x in _NUMBER.findall(obj)]
+    if isinstance(obj, str):  # digits and count words ("all three channels ...") in warnings
+        words = [float(_WORDS.index(w.lower()) + 2) for w in _NUMBER_WORD.findall(obj)]
+        return [float(x) for x in _NUMBER.findall(obj)] + words
     values = obj.values() if isinstance(obj, dict) else obj
     return [n for v in values for n in _allowed_numbers(v)]
 
@@ -192,7 +209,11 @@ def validate_narrative(raw: str, findings: dict) -> tuple[dict | None, list[str]
         errors.append(f"keys {sorted(data)} != {sorted(NARRATIVE_KEYS)}")
     if data.get("abnormality_detected") is not findings["prediction"]["abnormality_present"]:
         errors.append("abnormality_detected contradicts the segmentation")
-    allowed = _allowed_numbers(llm_payload(findings))
+    payload = llm_payload(findings)
+    allowed = _allowed_numbers(payload)
+    warning_numbers = _allowed_numbers(payload["warnings"])  # e.g. "smaller than 20 px²"
+    areas = [float(a) for a in _field_values(payload["measurements"], "area_px")]
+    counts = [float(payload["measurements"]["n_components"])]
     for key in ("findings_text", "impression"):
         text = data.get(key)
         if not isinstance(text, str) or not text.strip() or len(text) > MAX_CHARS:
@@ -208,6 +229,13 @@ def validate_narrative(raw: str, findings: dict) -> tuple[dict | None, list[str]
             readings = ([token.replace(",", "")], token.split(","))
             if not any(all(_grounded(n, allowed) for n in r) for r in readings):
                 errors.append(f"{key}: number {token} is not in the structured findings")
+        for token in _AREA.findall(text):
+            if not _grounded(token.replace(",", ""), areas + warning_numbers):
+                errors.append(f"{key}: {token} px² is not an area in the structured findings")
+        for token in _REGION_COUNT.findall(text):
+            n = str(_WORDS.index(token.lower()) + 2) if token.isalpha() else token
+            if not _grounded(n, counts + warning_numbers):
+                errors.append(f"{key}: {token} regions does not match the region count")
     if findings["agreement"]["state"] == "disagreement" and not re.search(
         r"disagree", str(data.get("findings_text")), re.IGNORECASE
     ):

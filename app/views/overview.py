@@ -39,7 +39,7 @@ else:
         "warn", "Dataset evidence unavailable", "docs/evidence/m1_dataset_audit.json not found."
     )
 
-left, right = st.columns([1.05, 1], gap="large")
+left, right = st.columns([1, 1.15], gap="large")
 with left:
     ui.section("Research objective")
     st.markdown(
@@ -75,32 +75,43 @@ with left:
         )
 
 with right:
-    ui.section("Architectures", "parameters measured in M3")
+    ui.section("Architectures", "parameters: M3 profile · Dice: M5 validation, 3 seeds")
     profile = services.evidence("m3_model_profile.json") or {}
     params = {b["arch"]: b["params"] for b in profile.get("benchmark", [])}
+    m5 = services.evidence("m5_validation_comparison.json") or {}
+    dice = {a["arch"]: a["patient_dice"] for a in m5.get("architectures", [])}
 
-    def mark(flag: bool) -> str:
-        return "●" if flag else "—"
+    def val(arch: str) -> str:
+        d = dice.get(arch)
+        return f"{d['mean']:.4f} ± {d['sd']:.4f}" if d else "—"
+
+    def adds(spec) -> str:
+        parts = [
+            name
+            for flag, name in (
+                (spec.attention_gates, "gates"),
+                (spec.transformer, "Transformer"),
+                (spec.classification, "classifier"),
+            )
+            if flag
+        ]
+        return " + ".join(parts) or "baseline"
 
     ui.table(
-        ["ID", "Architecture", "Gates", "Transformer", "Classifier", "Parameters"],
+        ["ID", "Architecture", "Adds to U-Net", "Parameters", "Val pDice"],
         [
-            [
-                arch,
-                spec.name,
-                mark(spec.attention_gates),
-                mark(spec.transformer),
-                mark(spec.classification),
-                ui.fmt(params.get(arch)),
-            ]
+            [arch, spec.name, adds(spec), ui.fmt(params.get(arch)), val(arch)]
             for arch, spec in ARCHITECTURES.items()
         ],
-        numeric={5},
+        numeric={3, 4},
+        highlight={i for i, a in enumerate(ARCHITECTURES) if a == services.DEFAULT_ARCH},
     )
     st.caption(
         "A1–A4 form a 2 × 2 design (attention gates × Transformer bottleneck); A5 adds a "
-        "slice-level classification head to A4. All networks are randomly initialised and "
-        "trained from scratch. No architecture is assumed to be the best."
+        "slice-level classification head to A4. All networks are trained from scratch. Val pDice: "
+        "mean ± SD of the best validation patient Dice over seeds 42–44; A2, A3 and A4 lie within "
+        "one SD of each other and the multi-task A5 is lowest. Highlighted: A2, the app's default "
+        "(a practical trade-off, not a proven winner). Test results do not exist yet."
     )
 
 ui.section("System pipeline")
@@ -122,8 +133,8 @@ st.html(
 )
 
 ui.section("Limitations of this research prototype")
-st.markdown("\n".join(f"- {line}" for line in LIMITATIONS))
-st.markdown(
-    "- Presence is decided per slice from the mask; it is not a patient-level diagnosis.\n"
-    "- No tumour grade, laterality, prognosis or physical size is inferred."
+extra = (
+    "Presence is decided per slice from the mask; it is not a patient-level diagnosis.",
+    "No tumour grade, laterality, prognosis or physical size is inferred.",
 )
+st.markdown("\n".join(f"- {line}" for line in (*LIMITATIONS, *extra)))

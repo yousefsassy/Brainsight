@@ -22,6 +22,7 @@ from brainsight.quantification import (
 from brainsight.reporting import build_findings
 
 BOX_RGB = (150, 170, 192)
+TP_FP_FN = (ui.RGB["teal"], ui.RGB["coral"], ui.RGB["violet"])
 
 ui.page_header(
     "02 · MRI Analysis",
@@ -31,13 +32,18 @@ ui.page_header(
     ui.chip("validation data only", "info") + ui.chip("pixels, no physical units", "locked"),
 )
 
-ctrl, view = st.columns([0.95, 3.05], gap="medium")
-image = truth = source_name = input_id = None
+ctrl, view = st.columns([1, 3.3], gap="large")
+image = truth = source_name = input_id = ckpt = None
+device, attention = "cpu", False
 
 with ctrl:
     ui.section("Input")
     source = st.segmented_control(
-        "Source", ["Validation slice", "Upload TIFF"], default="Validation slice", key="an_source"
+        "Source",
+        ["Validation slice", "Upload TIFF"],
+        default="Validation slice",
+        key="an_source",
+        width="stretch",
     )
     if source == "Upload TIFF":
         upload = st.file_uploader(
@@ -50,7 +56,7 @@ with ctrl:
                 ui.note("error", "File not accepted", str(exc))
             else:
                 source_name, input_id = upload.name, ("upload", upload.name, upload.size)
-        st.caption("Uploaded files have no annotation; agreement metrics need a validation slice.")
+        st.caption("Uploads carry no annotation: agreement metrics need a validation slice.")
     else:
         try:
             picked = services.pick_example("an")
@@ -70,25 +76,34 @@ with ctrl:
                 input_id = ("validation", row["image_path"])
 
     ui.section("Model")
-    include_all = st.toggle("Include development and incomplete checkpoints", key="an_all")
-    rows = {r["run_dir"]: r for r in services.checkpoints(include_all)}
-    ckpt = None
+    # the toggle is drawn below the selectors; its value from the previous run applies here
+    rows = {r["run_dir"]: r for r in services.checkpoints(st.session_state.get("an_all", False))}
     if not rows:
         ui.note(
             "info",
             "No loadable checkpoint",
-            "Completed M5 runs appear here automatically. Running runs are not offered: their "
-            "best.pt may still change.",
+            "Completed M5 runs appear here automatically (runs/ or BRAINSIGHT_RUNS_DIR). Running "
+            "runs are not offered: their best.pt may still change.",
         )
     else:
         archs = sorted({r["arch"] for r in rows.values()})
+        start = archs.index(services.DEFAULT_ARCH) if services.DEFAULT_ARCH in archs else 0
         arch = st.selectbox(
-            "Architecture", archs, format_func=lambda a: f"{a} · {ARCHITECTURES[a].name}"
+            "Architecture",
+            archs,
+            index=start,
+            format_func=lambda a: f"{a} · {ARCHITECTURES[a].name}",
+            key="an_arch",
         )
         options = [k for k, r in rows.items() if r["arch"] == arch]
+        best = services.best_checkpoint([rows[k] for k in options], arch)
         ckpt = rows[
             st.selectbox(
-                "Checkpoint", options, format_func=lambda k: services.checkpoint_label(rows[k])
+                "Checkpoint",
+                options,
+                index=options.index(best["run_dir"]),
+                format_func=lambda k: services.checkpoint_label(rows[k], arch=False),
+                help="Preselected: the seed with the highest validation patient Dice.",
             )
         ]
         if ckpt["development"] or ckpt["status"] != "completed":
@@ -98,18 +113,29 @@ with ctrl:
                 f"variant {ckpt['variant']}, run status {ckpt['status']}: not a final M5 result.",
             )
         gpu_ok, gpu_note = services.gpu_status()
-        device = "cpu"
         if gpu_ok:
-            device = st.radio(
-                "Device",
-                ["cpu", "cuda"],
-                format_func=lambda d: "CPU" if d == "cpu" else f"GPU · {gpu_note}",
-                horizontal=True,
+            device = (
+                st.segmented_control(
+                    "Device",
+                    ["cpu", "cuda"],
+                    default="cpu",
+                    format_func=lambda d: "CPU" if d == "cpu" else "GPU",
+                    help=f"GPU: {gpu_note}",
+                    key="an_device",
+                    width="stretch",
+                )
+                or "cpu"
             )
         else:
             st.caption(f"Device: CPU (GPU {gpu_note})")
         has_gates = ARCHITECTURES[arch].attention_gates
-        attention = st.toggle("Compute attention maps", disabled=not has_gates, key="an_attn")
+        attention = st.toggle(
+            "Attention maps",
+            value=True,
+            disabled=not has_gates,
+            key="an_attn",
+            help="A2, A4 and A5 have attention gates",
+        )
         attention = attention and has_gates
 
     run = st.button(
@@ -117,7 +143,9 @@ with ctrl:
         type="primary",
         disabled=image is None or ckpt is None,
         icon=":material/play_arrow:",
+        width="stretch",
     )
+    st.toggle("Development checkpoints", key="an_all", help="Pilot and smoke-test runs")
     if run:
         with st.spinner(f"Inference on {device.upper()} …"):
             try:
@@ -137,152 +165,161 @@ with ctrl:
                 }
                 st.session_state.pop("report", None)
 
-    ui.section("Display")
-    seq = st.segmented_control(
-        "Sequence", [0, 1, 2], format_func=CHANNELS.__getitem__, default=FLAIR, key="an_seq"
-    )
-    seq = FLAIR if seq is None else seq
-    threshold = st.slider("Mask threshold · p >", 0.05, 0.95, 0.5, 0.05, key="an_thr")
-    show_truth = st.toggle(
-        "Show expert annotation", disabled=truth is None, key="an_truth", help="Validation only"
-    )
-
 analysis = st.session_state.get("analysis")
 with view:
+    # display toolbar: changes the rendering only, never re-runs the model
+    t1, t2, t3, t4 = st.columns([1.35, 1.45, 1.05, 1.15], gap="medium", vertical_alignment="bottom")
+    seq = t1.segmented_control(
+        "Sequence",
+        [0, 1, 2],
+        format_func=ui.SEQ_SHORT.__getitem__,
+        default=FLAIR,
+        key="an_seq",
+        width="stretch",
+    )
+    seq = FLAIR if seq is None else seq
+    threshold = t2.slider("Mask threshold · p >", 0.05, 0.95, 0.5, 0.05, key="an_thr")
+    shown_truth = truth if analysis is None else analysis["truth"]
+    show_truth = t3.toggle(
+        "Annotation",
+        disabled=shown_truth is None,
+        key="an_truth",
+        help="Validation slices only",
+    )
+    name = CHANNELS[seq]
+
     if analysis is None:
-        ui.section("Viewer", "no result yet")
-        name = CHANNELS[seq]
+        ui.section("Viewer", source_name or "no input")
+        base = None if image is None else ui.sequence_view(image, seq)
         tiles = [
             ui.viewport(
-                None if image is None else ui.sequence_view(image, seq),
+                base,
                 f"Input · {name}",
                 "input",
-                "256×256 px",
-                {"tl": f"{name}\nchannel {seq}", "br": source_name or ""},
+                "256 × 256 px",
+                {"tl": name},
                 empty="Select a validation slice or upload a TIFF",
             ),
             ui.viewport(None, "Probability", "prob", empty="Run segmentation"),
             ui.viewport(None, "Predicted mask", "pred", empty="Run segmentation"),
             ui.viewport(
-                None
-                if not (show_truth and truth is not None)
-                else overlay(ui.sequence_view(image, seq), truth, color=ui.RGB["amber"]),
+                overlay(base, truth, color=ui.RGB["amber"])
+                if show_truth and truth is not None
+                else None,
                 "Expert annotation",
                 "truth",
-                "ground truth",
-                {"tl": f"{int(truth.sum()):,} px²" if truth is not None else ""},
-                empty="Toggle 'Show expert annotation'",
+                empty="Toggle 'Annotation'" if truth is not None else "Not available",
             ),
+            ui.viewport(None, "Prediction vs annotation", "error", empty="Run segmentation"),
         ]
-        ui.grid(tiles, 4)
+        ui.grid(tiles, 4, hero=True)
         st.stop()
 
     pred = services.at_threshold(analysis["pred"], threshold)
     analysis["threshold"] = pred.threshold
-    stale = analysis["id"][:1] != (input_id,) or (ckpt and analysis["id"][1] != ckpt["run_dir"])
-    if stale:
-        ui.note(
-            "warn",
-            "Showing the previous result",
-            f"{analysis['source']} — the selected input or checkpoint has changed. "
-            "Run segmentation again to update.",
-        )
+    truth = analysis["truth"]
+    stale = analysis["id"][0] != input_id or (ckpt and analysis["id"][1] != ckpt["run_dir"])
     m = measure_mask(pred.mask)
     fg = m["foreground"]
     prov = pred.provenance
     base = ui.sequence_view(pred.image, seq)
-    name = CHANNELS[seq]
     ident = f"{prov['arch']} s{prov['seed']} e{prov['epoch']}"
-    truth = analysis["truth"]
+    bbox = fg["bounding_box"]
+    agreement = compare_masks(pred.mask, truth) if truth is not None and show_truth else None
+    level = None
+    if pred.attention:
+        scales = {a.shape[0]: a for a in pred.attention}
+        level = t4.segmented_control(
+            "Attention gate",
+            list(scales),
+            format_func=lambda s: f"{s}",
+            default=max(scales),
+            key="an_gate",
+            help="Gate resolution in px (256 = finest)",
+            width="stretch",
+        ) or max(scales)
 
+    # primary view: prediction overlay with its outline; the annotation outline when shown
+    main = overlay(base, pred.mask, color=ui.RGB["teal"], alpha=0.35)
+    main[boundary(pred.mask)] = ui.RGB["teal"]
+    if agreement:
+        main[boundary(truth)] = ui.RGB["amber"]
+    corners = {
+        "tl": f"{prov['arch']} · {prov['arch_name']}\nseed {prov['seed']} · epoch {prov['epoch']}",
+        "tr": f"{name}\np > {pred.threshold:.2f}",
+        "bl": f"{fg['area_px']:,} px² · {m['n_components']} region(s)",
+    }
+    if agreement:
+        corners["br"] = f"Dice {agreement['dice']:.3f}"
     geometry = boxes_and_centroids(base, m, color=BOX_RGB)
     geometry[boundary(pred.mask)] = ui.RGB["teal"]
-    bbox = fg["bounding_box"]
     tiles = [
         ui.viewport(
-            base,
-            f"Input · {name}",
-            "input",
-            "256×256 px",
-            {"tl": f"{name}\nchannel {seq}", "bl": analysis["source"] or "", "br": ident},
+            main,
+            "Prediction overlay" + (" · annotation outline" if agreement else ""),
+            "pred",
+            f"{analysis['device'].upper()} · {analysis['ms']:.0f} ms",
+            corners,
         ),
         ui.viewport(
             heatmap(pred.probability),
             "Probability",
             "prob",
-            "raw · uncalibrated",
-            {"tl": f"max p {pred.probability.max():.3f}", "br": ident},
+            "raw",
+            {"tl": f"max {pred.probability.max():.3f}"},
         ),
         ui.viewport(
             mask_image(pred.mask),
             "Predicted mask",
             "pred",
             f"p > {pred.threshold:.2f}",
-            {"tl": f"{fg['area_px']:,} px²\n{fg['percent_of_image']:.2f} % of image", "br": ident},
-        ),
-        ui.viewport(
-            overlay(base, pred.mask, color=ui.RGB["teal"]),
-            "Prediction overlay",
-            "pred",
-            name,
-            {"tl": f"{m['n_components']} region(s)", "br": ident},
+            {"tl": f"{fg['area_px']:,} px²"},
         ),
         ui.viewport(
             geometry,
             "Contour · box · centroid",
             "pred",
-            "image coordinates",
-            {
-                "tl": f"bbox {bbox['width']}×{bbox['height']} px" if bbox else "empty mask",
-                "bl": f"centroid x {fg['centroid']['x']:.1f}  y {fg['centroid']['y']:.1f}"
-                if fg["centroid"]
-                else "",
-            },
+            empty="",
+            corners={"tl": f"{bbox['width']} × {bbox['height']} px" if bbox else "empty mask"},
         ),
+        ui.viewport(base, f"Input · {name}", "input", "", {"tl": name}),
     ]
-    agreement = None
-    if truth is not None and show_truth:
-        agreement = compare_masks(pred.mask, truth)
-        tiles.append(
+    if agreement:
+        tiles[4:4] = [
             ui.viewport(
                 overlay(base, truth, color=ui.RGB["amber"]),
                 "Expert annotation",
                 "truth",
-                "ground truth",
-                {"tl": f"{agreement['area_truth_px']:,} px²", "br": "validation"},
-            )
-        )
-        tiles.append(
+                "",
+                {"tl": f"{agreement['area_truth_px']:,} px²"},
+            ),
             ui.viewport(
-                agreement_overlay(
-                    base,
-                    pred.mask,
-                    truth,
-                    colors=(ui.RGB["teal"], ui.RGB["coral"], ui.RGB["violet"]),
-                ),
-                "Prediction vs annotation",
-                "error",
+                agreement_overlay(base, pred.mask, truth, colors=TP_FP_FN),
                 "TP · FP · FN",
-                {"tl": f"Dice {agreement['dice']:.3f}\nIoU {agreement['iou']:.3f}", "br": ident},
-            )
-        )
-    if pred.attention:
-        scales = {a.shape[0]: a for a in pred.attention}
-        level = st.segmented_control(
-            "Attention gate", list(scales), format_func=lambda s: f"{s} px", default=max(scales)
-        )
-        a = scales[level or max(scales)]
+                "error",
+                "",
+                {"tl": f"IoU {agreement['iou']:.3f}"},
+            ),
+        ]
+    if level:
+        a = scales[level]
         tiles.append(
             ui.viewport(
                 attention_overlay(base, a),
-                f"Attention α · {a.shape[0]} px",
+                f"Attention α · {level} px",
                 "attn",
-                "model weighting",
-                {"tl": f"α range {a.min():.2f}–{a.max():.2f}", "br": ident},
+                "",
+                {"tl": f"α {a.min():.2f}–{a.max():.2f}"},
             )
         )
-    ui.section("Viewer", f"{ident} · {analysis['device'].upper()}")
-    ui.grid(tiles, 4)
+    ui.section("Viewer", f"{analysis['source']} · {ident}")
+    if stale:
+        ui.note(
+            "warn",
+            "Showing the previous result",
+            "The selected input or checkpoint has changed. Run segmentation again to update.",
+        )
+    ui.grid(tiles, 4, hero=True)
     legend = [("prediction", ui.TEAL), ("bounding box", "#96aac0"), ("centroid", "#ffd200")]
     if agreement:
         legend += [
@@ -293,13 +330,13 @@ with view:
     ui.legend(legend)
 
     findings = build_findings(pred, m, source_name=analysis["source"])
-    c1, c2, c3 = st.columns(3, gap="medium")
+    c1, c2, c3 = st.columns(3, gap="large")
     with c1:
         ui.section("Segmentation measurements")
         ui.readouts(
             [
                 ("Segmented area", ui.fmt(fg["area_px"]), "px²"),
-                ("Image coverage", ui.fmt(fg["percent_of_image"], 3), "% of image"),
+                ("Image coverage", ui.fmt(fg["percent_of_image"], 3), "%"),
                 ("Bounding box", f"{bbox['width']} × {bbox['height']}" if bbox else "—", "px"),
                 (
                     "Centroid (x, y)",
@@ -322,48 +359,57 @@ with view:
             (
                 "Slice-level presence",
                 "present" if p["abnormality_present"] else "none",
-                "from mask",
+                "mask",
             ),
             ("Max probability", ui.fmt(p["max_probability"], 3), "raw"),
             ("Mean probability in mask", ui.fmt(p["mean_probability_in_mask"], 3), "raw"),
             ("Threshold", f"{pred.threshold:.2f}", "p >"),
-            ("Latency", ui.fmt(analysis["ms"], 1), f"ms · {analysis['device']}"),
+            ("Latency", ui.fmt(analysis["ms"], 1), f"ms {analysis['device']}"),
         ]
+        ui.readouts(rows_out)
         agree = findings["agreement"]
         if agree["classification_probability"] is not None:
-            rows_out += [
-                ("Classifier probability", ui.fmt(agree["classification_probability"], 3), "raw"),
-                (
-                    "Classifier decision",
-                    "positive" if agree["classification_positive"] else "negative",
-                    f"≥ {agree['classification_threshold']:.2f}",
-                ),
-                ("Agreement", agree["state"].replace("_", " "), "A5"),
-            ]
-        ui.readouts(rows_out)
-        if agree["state"] == "disagreement":
-            ui.note(
-                "warn",
-                "Classifier and segmentation disagree",
-                "The segmentation is shown unchanged; the classifier never suppresses it.",
+            ui.section("A5 classifier agreement")
+            state = agree["state"].replace("_", " ")
+            ui.readouts(
+                [
+                    (
+                        "Classifier probability",
+                        ui.fmt(agree["classification_probability"], 3),
+                        "raw",
+                    ),
+                    (
+                        "Classifier decision",
+                        "positive" if agree["classification_positive"] else "negative",
+                        f"≥ {agree['classification_threshold']:.2f}",
+                    ),
+                    (
+                        "Segmentation",
+                        "positive" if p["abnormality_present"] else "negative",
+                        "mask",
+                    ),
+                    ("Agreement", state, ""),
+                ]
             )
+            if agree["state"] == "disagreement":
+                ui.note(
+                    "warn",
+                    "Classifier and segmentation disagree",
+                    "The segmentation is shown unchanged; the classifier never suppresses it.",
+                )
     with c3:
         ui.section("Against expert annotation")
         if truth is None:
             ui.note("info", "No annotation", "Available for validation slices only.")
         elif agreement is None:
-            ui.note("info", "Annotation hidden", "Toggle 'Show expert annotation' to compare.")
+            ui.note("info", "Annotation hidden", "Toggle 'Annotation' above the viewer.")
         else:
             ui.readouts(
                 [
                     ("Dice", ui.fmt(agreement["dice"], 4), ""),
                     ("IoU", ui.fmt(agreement["iou"], 4), ""),
                     ("Annotated area", ui.fmt(agreement["area_truth_px"]), "px²"),
-                    (
-                        "Area difference",
-                        ui.fmt(agreement["area_difference_px"]),
-                        "px² (pred − ann.)",
-                    ),
+                    ("Area diff. pred − ann.", ui.fmt(agreement["area_difference_px"]), "px²"),
                     ("Centroid distance", ui.fmt(agreement["centroid_distance_px"], 1), "px"),
                     (
                         "Components pred / ann.",
@@ -372,20 +418,6 @@ with view:
                     ),
                 ]
             )
-        ui.section("Provenance")
-        ui.readouts(
-            [
-                ("Experiment", prov["experiment"] or "—", ""),
-                ("Checkpoint", f"{prov['checkpoint_file']} · epoch {prov['epoch']}", ""),
-                ("Val patient Dice", ui.fmt(prov["validation_patient_dice"], 4), "training"),
-                (
-                    "Commit",
-                    (prov["git_commit"] or "—")[:10] + (" (dirty)" if prov["git_dirty"] else ""),
-                    "",
-                ),
-                ("SHA-256", prov["checkpoint_sha256"][:16] + "…", ""),
-            ]
-        )
 
     if m["n_components"]:
         ui.section("Connected components", "8-connected, largest first, pixel units")
@@ -415,6 +447,21 @@ with view:
         )
     for warning in findings["warnings"]:
         ui.note("warn", "Note", warning)
+
+    ui.section("Provenance")
+    ui.strip(
+        [
+            ("experiment", prov["experiment"] or "—"),
+            ("checkpoint", f"{prov['checkpoint_file']} · epoch {prov['epoch']}"),
+            ("val patient Dice", ui.fmt(prov["validation_patient_dice"], 4)),
+            (
+                "commit",
+                (prov["git_commit"] or "—")[:10] + (" (dirty)" if prov["git_dirty"] else ""),
+            ),
+            ("sha-256", prov["checkpoint_sha256"][:16] + "…"),
+            ("split", prov["split_id"] or "—"),
+        ]
+    )
     st.page_link(
         "views/report.py", label="Create a report from this result", icon=":material/description:"
     )

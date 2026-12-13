@@ -26,6 +26,7 @@ LINE, LINE2 = "#1f2c3b", "#2a3a4d"
 SANS = '"Inter", "Segoe UI", system-ui, -apple-system, sans-serif'
 MONO = '"JetBrains Mono", "Cascadia Mono", "SFMono-Regular", Consolas, monospace'
 
+SEQ_SHORT = ("Pre", "FLAIR", "Post")  # segmented-control labels for CHANNELS
 ARCH_COLORS = {"A1": "#7aa2f7", "A2": "#19c3b1", "A3": "#f2b33d", "A4": "#ef6f8e", "A5": "#a78bfa"}
 RGB = {
     "teal": (25, 195, 177),
@@ -145,8 +146,19 @@ def viewport(
     )
 
 
-def grid(tiles: list[str], cols: int = 4) -> None:
-    st.html(f'<div class="bs-grid" style="--cols:{cols}">{"".join(tiles)}</div>')
+def grid(tiles: list[str], cols: int = 4, hero: bool = False) -> None:
+    """Viewer tiles in ``cols`` columns; ``hero`` makes the first tile span 2 × 2 cells."""
+    cls = "bs-grid hero" if hero else "bs-grid"
+    st.html(f'<div class="{cls}" style="--cols:{cols}">{"".join(tiles)}</div>')
+
+
+def strip(items: list[tuple[str, str]]) -> None:
+    """One line of labelled values (provenance, run identity)."""
+    st.html(
+        '<div class="bs-strip">'
+        + "".join(f"<span><i>{esc(k)}</i>{esc(v)}</span>" for k, v in items)
+        + "</div>"
+    )
 
 
 def legend(items: list[tuple[str, str]]) -> None:
@@ -171,8 +183,10 @@ def table(
     rows: list[list],
     numeric: set[int] = frozenset(),
     raw: set[int] = frozenset(),
+    highlight: set[int] = frozenset(),
 ) -> None:
-    """Compact HTML table: ``numeric`` columns right-aligned; ``raw`` columns are trusted HTML."""
+    """Compact HTML table: ``numeric`` columns right-aligned; ``raw`` columns are trusted HTML;
+    ``highlight`` row indices are marked (e.g. the default model)."""
 
     def cell(i, v, tag):
         cls = ' class="n"' if i in numeric else ""
@@ -180,7 +194,10 @@ def table(
 
     head = "".join(cell(i, h, "th") for i, h in enumerate(headers))
     body = "".join(
-        "<tr>" + "".join(cell(i, v, "td") for i, v in enumerate(r)) + "</tr>" for r in rows
+        ('<tr class="hl">' if j in highlight else "<tr>")
+        + "".join(cell(i, v, "td") for i, v in enumerate(r))
+        + "</tr>"
+        for j, r in enumerate(rows)
     )
     st.html(f'<table class="bs-table"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>')
 
@@ -206,11 +223,13 @@ def fmt(value, digits: int = 3, unit: str = "") -> str:
     return f"{value:,.{digits}f}{unit}"
 
 
-def style_chart(chart, height: int = 230):
-    """Workstation styling for Altair charts (transparent, muted axes, mono labels)."""
+def style_chart(chart, height: int | None = 230):
+    """Workstation styling for Altair charts (transparent, muted axes, mono labels).
+    ``height=None`` keeps the chart's own size (faceted and concatenated charts)."""
+    if height is not None:
+        chart = chart.properties(height=height, width="container")
     return (
-        chart.properties(height=height, width="container")
-        .configure(background="transparent", font=SANS)
+        chart.configure(background="transparent", font=SANS)
         .configure_view(stroke=None)
         .configure_axis(
             labelColor=MUTED,
@@ -227,4 +246,5 @@ def style_chart(chart, height: int = 230):
             labelColor=TEXT, titleColor=MUTED, labelFontSize=11, titleFontSize=10, orient="bottom"
         )
         .configure_title(color=TEXT, fontSize=12, fontWeight=600, anchor="start")
+        .configure_header(labelColor=TEXT, labelFont=MONO, labelFontSize=11, labelFontWeight=600)
     )

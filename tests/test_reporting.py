@@ -284,3 +284,29 @@ def test_validator_rejects_count_words_certainty_and_omitted_disagreement(findin
     assert validate_narrative(json.dumps(narrative), f)[1] == []
     narrative["findings_text"] = narrative["findings_text"].split(" The slice classifier")[0]
     assert "omits" in validate_narrative(json.dumps(narrative), f)[1][-1]
+
+
+def test_validator_checks_area_and_region_count_attribution(findings):
+    # every number below exists somewhere in the findings, but in the wrong field
+    fg = findings["measurements"]["foreground"]
+    assert findings["measurements"]["n_components"] == 2 and fg["area_px"] == 609
+    for wrong in (
+        f"The region measures {fg['bounding_box']['width']} px².",  # a width, not an area
+        "The mask has 9 regions.",  # 9 is a component area, not the count
+        "Three separate regions were segmented.",  # the count is 2
+    ):
+        data = json.loads(good_reply(findings))
+        data["findings_text"] += " " + wrong
+        assert validate_narrative(json.dumps(data), findings)[0] is None, wrong
+    data = json.loads(good_reply(findings))
+    data["findings_text"] += " The larger is 600 px², the smaller 9 px²; 1 region is below 20 px²."
+    assert validate_narrative(json.dumps(data), findings)[1] == []
+
+
+def test_count_words_quoted_from_warnings_are_grounded():
+    pred = make_prediction()
+    pred.warnings.append("all three channels are identical")
+    f = build_findings(pred)
+    data = json.loads(good_reply(f))
+    data["findings_text"] += " All three channels of the input are identical."
+    assert validate_narrative(json.dumps(data), f)[1] == []

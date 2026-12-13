@@ -29,6 +29,13 @@ PAGES = [
 ]
 
 
+@pytest.fixture(autouse=True)
+def keep_main(monkeypatch):
+    # AppTest replaces sys.modules["__main__"] with the app script; spawned DataLoader workers in
+    # later tests would then re-import the app and fail (Windows spawn start method).
+    monkeypatch.setitem(sys.modules, "__main__", sys.modules["__main__"])
+
+
 @pytest.fixture
 def runs_dir(tmp_path, monkeypatch):
     monkeypatch.setenv("BRAINSIGHT_RUNS_DIR", str(tmp_path))

@@ -10,6 +10,7 @@ not running: killed), ``unreadable`` (missing or corrupt ``config.json``).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import statistics
@@ -18,6 +19,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FINISHED = ("completed", "interrupted", "failed")
+MANIFEST = "MANIFEST.json"  # written by scripts/export_models.py at the root of a model bundle
 STALE_S = 900  # shortcut: without a queue lock, no metrics write for 15 min means not running
 
 
@@ -145,3 +147,38 @@ def training_active(root: Path | None = None, rows: list[dict] | None = None) ->
     """A queue holds its lock or some run is still being written."""
     rows = discover_runs(root) if rows is None else rows
     return queue_active(root) or any(r["status"] == "running" for r in rows)
+
+
+def sha256(path: str | Path) -> str:
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for block in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def manifest_sha256(path: str | Path, root: Path | None = None) -> str | None:
+    """SHA-256 that the bundle manifest records for ``path``; None without a manifest entry."""
+    root = root or runs_root()
+    files = (_json(root / MANIFEST) or {}).get("files") or {}
+    try:
+        key = Path(path).resolve().relative_to(root).as_posix()
+    except ValueError:
+        return None
+    return (files.get(key) or {}).get("sha256")
+
+
+def verify_bundle(root: Path | None = None) -> list[str]:
+    """Problems found by re-hashing every file listed in the bundle manifest ([] = intact)."""
+    root = root or runs_root()
+    manifest = _json(root / MANIFEST)
+    if manifest is None:
+        return [f"no readable {MANIFEST} in {root}"]
+    problems = []
+    for rel, entry in (manifest.get("files") or {}).items():
+        path = root / rel
+        if not path.is_file():
+            problems.append(f"missing: {rel}")
+        elif path.stat().st_size != entry.get("bytes") or sha256(path) != entry.get("sha256"):
+            problems.append(f"changed: {rel}")
+    return problems
