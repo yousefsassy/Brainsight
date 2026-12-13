@@ -32,6 +32,13 @@ dev = [
 app = [
     "streamlit>=1.50",
 ]
+# M9 final notebook: build, execute and export to HTML (`uv sync --group notebook`; D-039)
+notebook = [
+    "ipykernel>=6.29",
+    "nbclient>=0.10",
+    "nbconvert>=7.16",
+    "nbformat>=5.10",
+]
 
 [build-system]
 requires = ["hatchling>=1.25"]
@@ -65,3 +72,7 @@ extend-exclude = ["references"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "NPY", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# generated notebook: figure captions and table labels are long string literals (D-039)
+"notebooks/*.ipynb" = ["E501"]
