@@ -1,0 +1,50 @@
+{
+  "checkpoint": {
+    "experiment": "a5-multitask_hybrid_unet__main__s42",
+    "epoch": 16,
+    "checkpoint_sha256": "2c2b29a51ba80f3a0146ae6d6d339f2a000966b36794099303e27714cfa75a69"
+  },
+  "device": "cpu",
+  "threads": 4,
+  "validation_slices": 643,
+  "tiff_reader_equal_to_cache": "1286/1286",
+  "preprocess_max_abs_diff": 0.0,
+  "metrics_saved_at_training": {
+    "patient_dice": 0.8243267276119801,
+    "global_dice": 0.8539056899037164,
+    "iou": 0.7450570885671526,
+    "positive_slice_dice": 0.7690235661901466,
+    "empty_slice_fp_rate": 0.022727272727272728
+  },
+  "metrics_recomputed_cpu": {
+    "patient_dice": 0.8242569084604602,
+    "global_dice": 0.8539126899797798,
+    "iou": 0.7450677470329153,
+    "positive_slice_dice": 0.7690900695807703,
+    "empty_slice_fp_rate": 0.022727272727272728
+  },
+  "seconds_per_slice_cpu": 0.12647110202177633,
+  "flair_near_black_fraction": {
+    "min": 0.182769775390625,
+    "p01": 0.20902130126953125,
+    "below_warning_0.05": 0
+  },
+  "agreement_states": {
+    "negative_agreement": 396,
+    "positive_agreement": 233,
+    "disagreement": 14
+  },
+  "classifier_slice_accuracy": {
+    "recomputed_cpu": 0.9657853810264385,
+    "saved_at_training": 0.9657853810264385
+  },
+  "end_to_end": {
+    "report_mode": "template",
+    "llm": null,
+    "fallback_reason": null,
+    "validation_errors": [],
+    "agreement_state": "positive_agreement",
+    "dice_vs_ground_truth": 0.9081230283911672,
+    "input_warnings": []
+  }
+}

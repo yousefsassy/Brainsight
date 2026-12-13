@@ -1,0 +1,127 @@
+{
+  "llm": "qwen3:8b at 127.0.0.1:11434",
+  "subset": "validation",
+  "cases": [
+    {
+      "case": "a5_positive_agreement",
+      "arch": "A5",
+      "agreement": "positive_agreement",
+      "area_px": 734,
+      "report_mode": "template",
+      "fallback_reason": "LLM output failed validation",
+      "validation_errors": [
+        "impression: unsupported certainty term 'confirmed'"
+      ],
+      "seconds": 13.5,
+      "area_in_narrative": true
+    },
+    {
+      "case": "a5_empty_mask",
+      "arch": "A5",
+      "agreement": "negative_agreement",
+      "area_px": 0,
+      "report_mode": "llm",
+      "fallback_reason": null,
+      "validation_errors": [],
+      "seconds": 7.8,
+      "area_in_narrative": true
+    },
+    {
+      "case": "a5_disagreement",
+      "arch": "A5",
+      "agreement": "disagreement",
+      "area_px": 981,
+      "report_mode": "llm",
+      "fallback_reason": null,
+      "validation_errors": [],
+      "seconds": 14.2,
+      "area_in_narrative": true
+    },
+    {
+      "case": "a5_small_region",
+      "arch": "A5",
+      "agreement": "positive_agreement",
+      "area_px": 3,
+      "report_mode": "llm",
+      "fallback_reason": null,
+      "validation_errors": [],
+      "seconds": 13.1,
+      "area_in_narrative": true
+    },
+    {
+      "case": "a1_positive",
+      "arch": "A1",
+      "agreement": "classification_unavailable",
+      "area_px": 1517,
+      "report_mode": "llm",
+      "fallback_reason": null,
+      "validation_errors": [],
+      "seconds": 13.6,
+      "area_in_narrative": false
+    },
+    {
+      "case": "a1_empty_mask",
+      "arch": "A1",
+      "agreement": "classification_unavailable",
+      "area_px": 0,
+      "report_mode": "llm",
+      "fallback_reason": null,
+      "validation_errors": [],
+      "seconds": 9.1,
+      "area_in_narrative": true
+    },
+    {
+      "case": "fallback_unreachable",
+      "arch": "A5",
+      "agreement": "positive_agreement",
+      "area_px": 734,
+      "report_mode": "template",
+      "fallback_reason": "LLM unavailable: URLError: <urlopen error [WinError 10061] No connection could be made because the target machine actively refused it>",
+      "validation_errors": [],
+      "seconds": 1.0,
+      "area_in_narrative": true
+    },
+    {
+      "case": "rejected_clinical_claim",
+      "arch": "A5",
+      "agreement": "positive_agreement",
+      "area_px": 734,
+      "report_mode": "template",
+      "fallback_reason": "LLM output failed validation",
+      "validation_errors": [
+        "impression: unsupported diagnosis term 'glioma'",
+        "impression: unsupported grade term 'grade'",
+        "impression: unsupported treatment term 'recommend'",
+        "impression: unsupported treatment term 'resection'"
+      ],
+      "seconds": 8.3,
+      "area_in_narrative": true
+    },
+    {
+      "case": "rejected_altered_number",
+      "arch": "A5",
+      "agreement": "positive_agreement",
+      "area_px": 734,
+      "report_mode": "template",
+      "fallback_reason": "LLM output failed validation",
+      "validation_errors": [
+        "findings_text: number 123456 is not in the structured findings"
+      ],
+      "seconds": 8.2,
+      "area_in_narrative": true
+    },
+    {
+      "case": "rejected_truncated_json",
+      "arch": "A5",
+      "agreement": "positive_agreement",
+      "area_px": 734,
+      "report_mode": "template",
+      "fallback_reason": "LLM output failed validation",
+      "validation_errors": [
+        "unparseable output: no JSON object in the LLM output"
+      ],
+      "seconds": 8.2,
+      "area_in_narrative": true
+    }
+  ]
+}

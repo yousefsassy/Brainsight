@@ -32,7 +32,10 @@ Rules:
 - Give sizes only in px or px² and positions only as image x/y coordinates, as in the input.
 - Do not mention tumors, grades, diagnoses, anatomy, sides, millimetres, volumes, treatment,
   follow-up, prognosis, or any imaging finding other than the segmented region.
-- Say probabilities are raw model outputs when you mention them.
+- Say probabilities are raw model outputs when you mention them; do not call them confidence or
+  certainty, and do not say a finding is confirmed.
+- Write every count and measurement in digits, as in the input.
+- If agreement.state is "disagreement", say the slice classifier disagrees with the segmentation.
 Reply with a single JSON object and nothing else:
 {"abnormality_detected": <bool, equal to prediction.abnormality_present>,
  "findings_text": "<2-5 sentences>", "impression": "<1 sentence>"}"""
@@ -61,6 +64,7 @@ FORBIDDEN = [
         r"follow[- ]?up|referr\w*|consult\w*",
     ),
     ("prognosis", r"prognos\w*|survival|life expectancy"),
+    ("certainty", r"confirm\w*|confiden\w*|certain\w*|definitive\w*|conclusive\w*"),
     (
         "additional finding",
         r"o?edema\w*|ha?emorrhag\w*|bleed\w*|necros\w*|necrotic|enhanc\w*|mass effect|"
@@ -69,6 +73,28 @@ FORBIDDEN = [
 ]
 _FORBIDDEN = [(label, re.compile(rf"\b(?:{p})\b", re.IGNORECASE)) for label, p in FORBIDDEN]
 _NUMBER = re.compile(r"(?<![\w.])-?\d+(?:\.\d+)?")
+_NARRATIVE_NUMBER = re.compile(r"(?<![\w.])-?\d+(?:,\d{3})*(?:\.\d+)?")
+# counts written as words are checked like digits ("one" is left out: too often not a count)
+_WORDS = [
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+]
+_NUMBER_WORD = re.compile(rf"\b(?:{'|'.join(_WORDS)})\b", re.IGNORECASE)
+
+
+def _grounded(token: str, allowed: list[float]) -> bool:
+    """``token`` equals an allowed number to its own number of decimals."""
+    tol = 0.5 * 10 ** -len(token.partition(".")[2]) + 1e-9
+    return any(abs(float(token) - a) <= tol for a in allowed)
 
 
 class LLMProvider(Protocol):
@@ -174,9 +200,16 @@ def validate_narrative(raw: str, findings: dict) -> tuple[dict | None, list[str]
             continue
         for label, pattern in _FORBIDDEN:
             errors += [f"{key}: unsupported {label} term {m!r}" for m in pattern.findall(text)]
-        for token in _NUMBER.findall(re.sub(r"(?<=\d),(?=\d{3}\b)", "", text)):
-            decimals = len(token.partition(".")[2])
-            tol = 0.5 * 10**-decimals + 1e-9
-            if not any(abs(float(token) - a) <= tol for a in allowed):
+        for word in _NUMBER_WORD.findall(text):
+            if not _grounded(str(_WORDS.index(word.lower()) + 2), allowed):
+                errors.append(f"{key}: number {word!r} is not in the structured findings")
+        for token in _NARRATIVE_NUMBER.findall(text):
+            # "7,287" may be a thousands separator or "(171,121)" a coordinate pair: accept either
+            readings = ([token.replace(",", "")], token.split(","))
+            if not any(all(_grounded(n, allowed) for n in r) for r in readings):
                 errors.append(f"{key}: number {token} is not in the structured findings")
+    if findings["agreement"]["state"] == "disagreement" and not re.search(
+        r"disagree", str(data.get("findings_text")), re.IGNORECASE
+    ):
+        errors.append("findings_text omits the classifier/segmentation disagreement")
     return (None, errors) if errors else ({k: data[k] for k in NARRATIVE_KEYS}, [])

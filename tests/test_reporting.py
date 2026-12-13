@@ -208,6 +208,15 @@ def test_number_tolerance_and_thinking_tags(findings):
     assert validate_narrative(off, findings)[0] is None
 
 
+def test_coordinate_pairs_are_not_thousands(findings):
+    box = findings["measurements"]["foreground"]["bounding_box"]
+    data = json.loads(good_reply(findings))
+    data["findings_text"] += f" Its box starts at ({box['x_min']},{box['y_min']})."
+    assert validate_narrative(json.dumps(data), findings)[1] == []
+    data["findings_text"] += f" Another at ({box['x_min']},999)."
+    assert validate_narrative(json.dumps(data), findings)[0] is None
+
+
 def test_llm_unavailable_falls_back(findings, monkeypatch):
     report = generate_report(findings, MockProvider(TimeoutError("timed out")))
     assert report.mode == "template" and "LLM unavailable" in report.fallback_reason
@@ -258,3 +267,20 @@ def test_save_report(findings, tmp_path):
     paths = save_report(report, findings, tmp_path / "out")
     assert paths["report"].read_text(encoding="utf-8") == report.text
     assert json.loads(paths["findings"].read_text(encoding="utf-8"))["schema_version"] == "1.0"
+
+
+def test_validator_rejects_count_words_certainty_and_omitted_disagreement(findings):
+    data = json.loads(good_reply(findings))  # findings: 2 regions, one smaller than 20 px²
+    data["findings_text"] += " Two regions were found."
+    assert validate_narrative(json.dumps(data), findings)[1] == []
+    data["findings_text"] += " Eleven are small."  # 11 is in no field of these findings
+    assert validate_narrative(json.dumps(data), findings)[0] is None
+    data = json.loads(good_reply(findings))
+    data["impression"] = "FLAIR abnormality confirmed with high confidence."
+    errors = validate_narrative(json.dumps(data), findings)[1]
+    assert any("certainty" in e for e in errors)
+    f = build_findings(make_prediction(present=True, cls=0.1))
+    narrative = template_narrative(f)
+    assert validate_narrative(json.dumps(narrative), f)[1] == []
+    narrative["findings_text"] = narrative["findings_text"].split(" The slice classifier")[0]
+    assert "omits" in validate_narrative(json.dumps(narrative), f)[1][-1]

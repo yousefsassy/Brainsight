@@ -4,19 +4,18 @@
 
 | | |
 |---|---|
-| Milestone | **M8 Streamlit app implemented (static checks only)** on branch `app-development` (Prompt #003B, D-026–D-029); M6 + M7 implemented; runtime verification of M6–M8 pending (D-025). M5 queue running. M0–M4 accepted. Test evaluation needs separate authorization. |
-| Last update | 2026-12-13 (M8 session) |
-| Code | `brainsight.data`, `.models` (A1–A5), `.training`, `.inference`, `.quantification`, `.reporting`, `.experiments` (torch-free run reader), `.examples` (validation slices), `.reproducibility`; `app/` (Streamlit); 75 tests pass (M4); M6/M7/M8 tests written, **not yet run** |
+| Milestone | **M5 training complete (15/15), M6 + M7 runtime-verified** on branch `app-development` (Prompt #003C, D-030–D-032). M8 Streamlit app implemented, **not yet launched or tested**. M0–M4 accepted. Test evaluation needs separate authorization. |
+| Last update | 2026-12-13 (post-training verification session) |
+| Code | `brainsight.data`, `.models` (A1–A5), `.training`, `.inference`, `.quantification`, `.reporting`, `.experiments` (torch-free run reader), `.examples` (validation slices), `.reproducibility`; `app/` (Streamlit); 129 tests pass, 1 skipped (`test_app.py` needs `uv sync --group app`) |
 | Data | Verified dataset v2, cache `data/cache/lgg_v2_slices.npz`. Evidence: `docs/evidence/m1_*.json` |
-| Models / results | Frozen M5 config D-020 (`configs/train/m5_main.toml`). Pilots (validation only): `docs/evidence/m4_pilots.json`. M5 runs in `runs/` (git-ignored); no test-set numbers exist. |
-| Pending team decisions | Review D-020/D-021 (M4), D-022–D-025 (M6/M7); D-004 |
-| Next step | After the M5 queue finishes: run the post-training verification checklist below (M6 → M7 → M8), then merge `app-development` into `main` once everything passes |
+| Models / results | 15 M5 runs in `runs/` (git-ignored). Validation-only comparison: `docs/evidence/m5_validation_comparison.json` (`scripts/compare_m5.py`); checkpoint reload: `m5_checkpoint_reload.json`; M6/M7: `m6_m7_integration*.json`, `m7_llm_reports.json`. Ranking by mean validation patient Dice A3 0.8479 ≈ A2 0.8477 > A4 0.8443 > A1 0.8398 > A5 0.8182 (D-032; differences A2–A4 within one SD). No test-set numbers exist. |
+| Pending team decisions | Review D-020/D-021 (M4), D-022–D-026, D-030–D-032; D-004; authorization for the single test evaluation |
+| Next step | M8 checklist steps 5–7 below (install the `app` group, app tests, hand check of every page, memory), then merge `app-development` into `main` |
 
-**Memory rule while training runs:** this PC has no page file (commit limit = RAM). Do not import
-PyTorch, run pytest, run inference or start Ollama models while the queue runs (D-025). Check free
-commit without torch: `(Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory/1MB` (GB).
+**Memory rule:** this PC has no page file (commit limit = RAM). Run one heavyweight process at a time
+(training, pytest, inference, Ollama). Check free commit: `(Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory/1MB` (GB).
 
-### Post-training verification checklist (M6, M7, M8; in order, once `runs\queue\m5_main_status.json` is not `running`)
+### Post-training verification checklist (steps 1–4 done 2026-12-13, see DEVLOG; steps 5–7 pending)
 
 1. `uv run pytest tests/test_inference.py tests/test_quantification.py tests/test_reporting.py`
    (CPU; then the full `uv run pytest`).
@@ -25,10 +24,9 @@ commit without torch: `(Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory
    validation metrics, end-to-end report (outputs in git-ignored `data/reports/`). Re-run with
    `--checkpoint <A5 best.pt>` for a real classifier-agreement check.
 3. Real LLM: set `BRAINSIGHT_LLM_BASE_URL=http://127.0.0.1:11434/v1`, `BRAINSIGHT_LLM_MODEL=qwen3:8b`
-   in `.env`, then `uv run --env-file .env python scripts/verify_m6_m7.py --llm`; record `report_mode`
-   and any `validation_errors`. Until then real LLM inference is **unverified**.
-4. Adjust `input_warnings` (5 % zero-background threshold) if the validation statistics in step 2
-   contradict it. Step 2 now also covers the FLAIR-only validation patients (D-026).
+   in `.env`, then `uv run --env-file .env python scripts/verify_llm_reports.py --json
+   docs/evidence/m7_llm_reports.json` (six real cases + four fallback cases).
+4. Done: `input_warnings` now checks the FLAIR channel (D-030).
 5. `uv sync --group app` (installs Streamlit 1.68 from the lock; first time only), then
    `uv run --group app pytest tests/test_experiments.py tests/test_app.py` and the full `uv run pytest`.
 6. Launch `uv run --group app streamlit run app/streamlit_app.py` and check by hand: every page renders;

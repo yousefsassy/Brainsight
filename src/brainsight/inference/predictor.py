@@ -125,18 +125,18 @@ def validate_image(image: np.ndarray) -> np.ndarray:
 
 
 def input_warnings(image: np.ndarray) -> list[str]:
-    """Soft checks against the dataset's appearance (zero-valued background around the head)."""
+    """Soft checks against the dataset's appearance (near-black background around the head)."""
     warnings = []
     if (image[..., 0] == image[..., 1]).all() and (image[..., 1] == image[..., 2]).all():
         warnings.append(
             "all three channels are identical: either a FLAIR-only slice (missing sequences "
             "replaced by FLAIR, as for 6 dataset patients) or a grayscale image that is not MRI"
         )
-    zero = float((image == 0).all(-1).mean())
-    if zero < 0.05:  # shortcut: threshold from validation-set statistics (docs/evidence/m6_m7_*)
+    dark = float((image[..., 1] <= 5).mean())  # FLAIR channel; pre/post backgrounds can be bright
+    if dark < 0.05:  # D-030: every train/validation slice has >= 9.2 % near-black FLAIR pixels
         warnings.append(
-            f"only {zero:.1%} of pixels are zero-valued background; LGG slices have a black "
-            "background, so this input may not match the training data"
+            f"only {dark:.1%} of FLAIR pixels are near-black (<= 5); every training and validation "
+            "slice has at least 9 %, so this input may not match the training data"
         )
     return warnings
 

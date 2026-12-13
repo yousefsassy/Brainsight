@@ -180,7 +180,7 @@ def prediction_agreement(
             "classification_probability": None,
             "classification_threshold": None,
         }
-    cls_positive = cls_probability >= cls_threshold
+    cls_positive = cls_probability > cls_threshold  # same rule as training classification metrics
     if cls_positive != mask_present:
         state = "disagreement"
     else:

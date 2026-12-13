@@ -3,6 +3,48 @@
 Newest first. One entry per working session: what changed, evidence, open items. Results are never
 written here before they exist in saved run outputs.
 
+## 2026-12-13 — Post-training verification: M5 results, M6/M7 runtime checks, real LLM (Claude Code, Prompt #003C)
+
+**Training (queue `finished` 21:08:38; no retraining)**
+- `scripts/compare_m5.py` (torch-free): 15/15 main runs `completed`, `best.pt` + `last.pt` present,
+  `metrics.jsonl` epochs 1..N continuous and equal to `summary.json` (best epoch and metrics), config
+  identical to `configs/train/m5_main.toml`, one data fingerprint and split hash. Problems: 0.
+- Recovered runs (D-025): A4 s42 resumed at epoch 30, A3 s42 at epoch 1; both completed (41 and 40
+  epochs). `git.txt` records start commits b4d1ec4 (two with `dirty=True`: uncommitted M6/M7 files of that
+  session) and resume/start commits af3f250, 187e340; `git diff b4d1ec4 HEAD -- src/brainsight/{training,
+  models,data} configs/train/m5_main.toml configs/queue/m5_main.toml configs/splits` is empty.
+- Test subset: not loaded by training (engine) nor by any verification script here.
+- `scripts/verify_checkpoint.py` on all 15 `best.pt` (GPU): checkpoint epoch = summary best epoch and the
+  recomputed validation patient Dice equals the logged value (max |diff| 0.0)
+  (`docs/evidence/m5_checkpoint_reload.json`).
+
+**Preliminary comparison (validation; `docs/evidence/m5_validation_comparison.json`, D-032)**
+Mean ± sample SD of best-checkpoint validation patient macro Dice over seeds 42/43/44: A3 0.8479 ± 0.0043,
+A2 0.8477 ± 0.0059, A4 0.8443 ± 0.0037, A1 0.8398 ± 0.0053, A5 0.8182 ± 0.0175. Differences among A2,
+A3, A4 are below one SD; A5 is lowest and most variable. Transformer γ stays small (|γ| ≤ 0.047).
+
+**M6/M7 runtime verification**
+- New tests first run: 2 failures, both fixed: `template_narrative` formatted `None` for models without a
+  classifier (eager dict of f-strings → `.format` on the chosen entry); the background warning fired on
+  real validation slices (D-030). Full suite: 129 passed, 1 skipped (Streamlit not installed).
+- `scripts/verify_m6_m7.py` (CPU, A1 s42 and A5 s42): TIFF reader = cache 1286/1286 files (the download
+  holds two copies of each validation slice), preprocessing max |diff| 0.0 on 643 slices, recomputed CPU
+  fp32 patient Dice 0.845097 vs 0.845034 saved (GPU bf16) for A1, 0.824257 vs 0.824327 for A5; A5
+  classifier accuracy recomputed 0.96579 = saved; agreement states 233 positive, 396 negative, 14
+  disagreement; ~0.11–0.13 s per slice on CPU (4 threads); end-to-end template report and figure
+  inspected (`docs/evidence/m6_m7_integration*.json`).
+
+**Real LLM (Ollama 0.34.1, qwen3:8b, local; `scripts/verify_llm_reports.py`, `docs/evidence/m7_llm_reports.json`)**
+- First run: 4/6 real narratives validated; reading them found a false rejection (coordinate pairs read as
+  thousands) and two ungrounded outputs that passed (wrong count word, omitted disagreement) → D-031.
+- Final run: 5/6 validated (A5 positive, empty, disagreement, 3 px region; A1 positive, empty); the sixth
+  said "confirmed" and fell back to the template. Unreachable endpoint, injected clinical claim, altered
+  number and truncated JSON all fell back with the expected errors. 8–14 s per report.
+- Narratives and reports stay in git-ignored `data/reports/llm_check/`.
+
+**Open:** M8 app verification (INDEX checklist steps 5–7); test evaluation (needs authorization);
+validator cannot check which quantity a number is attached to (D-031).
+
 ## 2026-12-13 — M8 Streamlit app, static implementation on `app-development` (Claude Code)
 
 **Done (static only; M5 queue running: A3 s42 at epoch 18 at session start, 18.5 GiB RAM free, commit

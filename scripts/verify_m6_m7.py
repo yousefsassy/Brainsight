@@ -30,7 +30,12 @@ from brainsight.inference import (
     preprocess,
     read_mri_tiff,
 )
-from brainsight.quantification import compare_masks, measure_mask, summary_figure
+from brainsight.quantification import (
+    compare_masks,
+    measure_mask,
+    prediction_agreement,
+    summary_figure,
+)
 from brainsight.reporting import build_findings, generate_report, save_report
 from brainsight.training.metrics import segmentation_metrics
 
@@ -71,19 +76,24 @@ def main() -> None:
 
     # 2–3. preprocessing parity and metric reproduction
     counts, max_diff, t0 = [], 0.0, time.perf_counter()
+    states, cls_correct = {}, 0
     for i in range(len(ds)):
         x = preprocess(images[i], loaded.preprocess)[0]
         max_diff = max(max_diff, float((x - ds[i]["image"]).abs().max()))
-        pred = predict(loaded, images[i]).mask
-        t = masks[i]
+        p = predict(loaded, images[i])
+        pred, t = p.mask, masks[i]
+        state = prediction_agreement(bool(pred.any()), p.cls_probability)["state"]
+        states[state] = states.get(state, 0) + 1
+        if p.cls_probability is not None:
+            cls_correct += (p.cls_probability > 0.5) == bool(t.any())
         tp, fp, fn = (pred & t).sum(), (pred & ~t).sum(), (~pred & t).sum()
         counts.append([tp, fp, fn, t.size - tp - fp - fn])
     seconds = (time.perf_counter() - t0) / len(ds)
     recomputed = segmentation_metrics(np.array(counts), ds.patient_id)
     saved = torch.load(path, map_location="cpu", weights_only=True)["metrics"]
 
-    # 4. background fraction behind input_warnings()
-    zero = (images == 0).all(-1).mean((1, 2))
+    # 4. near-black background fraction behind input_warnings() (D-030)
+    dark = (images[..., 1] <= 5).mean((1, 2))
 
     # 5. one positive validation slice from its TIFF, end to end
     i = int(np.argmax(masks.sum((1, 2))))
@@ -109,10 +119,15 @@ def main() -> None:
         "metrics_saved_at_training": {k: saved[k] for k in keys},
         "metrics_recomputed_cpu": {k: recomputed[k] for k in keys},
         "seconds_per_slice_cpu": seconds,
-        "zero_background_fraction": {
-            "min": float(zero.min()),
-            "p01": float(np.quantile(zero, 0.01)),
-            "below_warning_0.05": int((zero < 0.05).sum()),
+        "flair_near_black_fraction": {
+            "min": float(dark.min()),
+            "p01": float(np.quantile(dark, 0.01)),
+            "below_warning_0.05": int((dark < 0.05).sum()),
+        },
+        "agreement_states": states,
+        "classifier_slice_accuracy": {
+            "recomputed_cpu": cls_correct / len(ds) if p.cls_probability is not None else None,
+            "saved_at_training": saved.get("classification", {}).get("accuracy"),
         },
         "end_to_end": {
             "report_mode": report.mode,

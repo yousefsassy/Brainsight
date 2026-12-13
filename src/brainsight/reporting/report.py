@@ -61,15 +61,14 @@ def template_narrative(findings: dict) -> dict:
             f"(raw model output) was {pred['max_probability']:.2f}."
         )
         impression = "No FLAIR abnormality predicted on this slice by the segmentation model."
-    p = agr["classification_probability"]
     text += {
-        "positive_agreement": f" The slice classifier (raw probability {p:.2f}) agrees.",
-        "negative_agreement": f" The slice classifier (raw probability {p:.2f}) agrees.",
-        "disagreement": f" The slice classifier (raw probability {p:.2f}) disagrees with the "
+        "positive_agreement": " The slice classifier (raw probability {p:.2f}) agrees.",
+        "negative_agreement": " The slice classifier (raw probability {p:.2f}) agrees.",
+        "disagreement": " The slice classifier (raw probability {p:.2f}) disagrees with the "
         "segmentation; the segmentation is reported unchanged.",
         "classification_unavailable": " This model has no slice classifier; presence is derived "
         "from the segmentation mask.",
-    }[agr["state"]]
+    }[agr["state"]].format(p=agr["classification_probability"])  # p is None without a classifier
     return {"abnormality_detected": present, "findings_text": text, "impression": impression}
 
 

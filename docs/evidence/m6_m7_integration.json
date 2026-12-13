@@ -1,0 +1,48 @@
+{
+  "checkpoint": {
+    "experiment": "a1-unet__main__s42",
+    "epoch": 59,
+    "checkpoint_sha256": "0372705053a20e268525dab79d952799c82eb8952f6d846aaef91a470f009529"
+  },
+  "device": "cpu",
+  "threads": 4,
+  "validation_slices": 643,
+  "tiff_reader_equal_to_cache": "1286/1286",
+  "preprocess_max_abs_diff": 0.0,
+  "metrics_saved_at_training": {
+    "patient_dice": 0.845033529093625,
+    "global_dice": 0.8629577669100246,
+    "iou": 0.7589496166425488,
+    "positive_slice_dice": 0.8005704340645379,
+    "empty_slice_fp_rate": 0.03535353535353535
+  },
+  "metrics_recomputed_cpu": {
+    "patient_dice": 0.845097215901305,
+    "global_dice": 0.8630062235781923,
+    "iou": 0.75902457997099,
+    "positive_slice_dice": 0.8005592350498569,
+    "empty_slice_fp_rate": 0.03535353535353535
+  },
+  "seconds_per_slice_cpu": 0.11473117713841766,
+  "flair_near_black_fraction": {
+    "min": 0.182769775390625,
+    "p01": 0.20902130126953125,
+    "below_warning_0.05": 0
+  },
+  "agreement_states": {
+    "classification_unavailable": 643
+  },
+  "classifier_slice_accuracy": {
+    "recomputed_cpu": null,
+    "saved_at_training": null
+  },
+  "end_to_end": {
+    "report_mode": "template",
+    "llm": null,
+    "fallback_reason": null,
+    "validation_errors": [],
+    "agreement_state": "classification_unavailable",
+    "dice_vs_ground_truth": 0.8631131816936147,
+    "input_warnings": []
+  }
+}
