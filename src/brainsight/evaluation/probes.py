@@ -49,7 +49,7 @@ def transformer_contribution(
         with_branch = _validation_dice(model, cfg, dataset, device)
     finally:
         handle.remove()
-    gamma = float(model.transformer.gamma)
+    gamma = float(model.transformer.gamma.detach())
     saved = model.transformer.gamma.data.clone()
     model.transformer.gamma.data.zero_()
     try:

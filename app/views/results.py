@@ -18,11 +18,17 @@ import ui
 
 rows = services.runs()
 active = services.training_active()
+final = services.evidence("m5_final_evaluation.json")  # aggregates only, no identifiers
 ui.page_header(
     "04 · Experimental Results",
-    "Training and validation evidence",
-    "Read live from the run directories (refreshes every 10 s). All metrics on this page are "
-    "validation metrics used for model selection; the test set has not been evaluated.",
+    "Training, validation and final test evidence",
+    "Training curves and validation metrics are read live from the run directories; validation "
+    "selected every checkpoint. "
+    + (
+        "The single test evaluation (frozen protocol) is reported separately at the end."
+        if final
+        else "The test set has not been evaluated."
+    ),
     ui.chip("training active", "running") if active else ui.chip("no training running", "ok"),
 )
 if not rows:
@@ -30,6 +36,11 @@ if not rows:
         "info", "No runs found", f"No run directories below {services.experiments.runs_root()}."
     )
     st.stop()
+
+
+def test_pdice(arch: str) -> float:
+    return final["subsets"]["test"]["per_arch"][arch]["metrics"]["overlap.patient_dice"]["mean"]
+
 
 main = [r for r in rows if not r["development"]]
 counts = Counter(r["status"] for r in main)
@@ -49,7 +60,13 @@ ui.kpis(
             else services.DEFAULT_ARCH,
             "default model in the app (D-033)",
         ),
-        ("not evaluated", "test set (16 patients)"),
+        (
+            f"{final['subsets']['test']['ranking_by_mean_patient_dice'][0]} "
+            + f"{test_pdice(final['subsets']['test']['ranking_by_mean_patient_dice'][0]):.4f}"
+            if final
+            else "not evaluated",
+            "highest mean test patient Dice (once)" if final else "test set (16 patients)",
+        ),
     ]
 )
 
@@ -254,8 +271,157 @@ else:
             "fewer empty-slice false positives), not evidence that A2 is superior."
         )
 
+# ---- final test evaluation (frozen protocol, evaluated once) --------------------------------
+ui.section("Final test evaluation", "frozen protocol · 16 test patients · evaluated once")
+if not final:
+    ui.note("info", "Test set not evaluated", "docs/evidence/m5_final_evaluation.json is absent.")
+else:
+    V, T = final["subsets"]["validation"], final["subsets"]["test"]
+    order = list(T["per_arch"])
+
+    def ms(subset: dict, arch: str, key: str, digits: int = 4) -> str:
+        m = subset["per_arch"][arch]["metrics"].get(key)
+        return f"{m['mean']:.{digits}f} ± {m['sd']:.{digits}f}" if m else "—"
+
+    ui.note(
+        "info",
+        "Validation and test are separate",
+        "Checkpoints, thresholds, size strata and the default model were fixed on validation and "
+        "committed before the test set was read. A different test ranking is a research finding; "
+        f"the app default stays {services.DEFAULT_ARCH} (D-033). Mean ± SD over 3 seeds.",
+    )
+    default = {i for i, a in enumerate(order) if a == services.DEFAULT_ARCH}
+    ui.table(
+        [
+            "Arch",
+            "Val patient Dice",
+            "Test patient Dice",
+            "Global Dice",
+            "IoU",
+            "Precision",
+            "Recall",
+            "Positive-slice Dice",
+            "Empty-slice FP",
+            "HD95 px",
+            "ASSD px",
+            "Missed / run",
+        ],
+        [
+            [a, ms(V, a, "overlap.patient_dice"), ms(T, a, "overlap.patient_dice")]
+            + [
+                ms(T, a, f"overlap.{k}")
+                for k in (
+                    "global_dice",
+                    "iou",
+                    "precision",
+                    "recall",
+                    "positive_slice_dice",
+                    "empty_slice_fp_rate",
+                )
+            ]
+            + [
+                ms(T, a, "boundary.hd95_px", 2),
+                ms(T, a, "boundary.assd_px", 2),
+                ms(T, a, "boundary.missed_slices", 1),
+            ]
+            for a in order
+        ],
+        numeric=set(range(1, 12)),
+        highlight=default,
+    )
+    st.caption(
+        f"Test: {T['slices']} slices, {T['patients']} patients; threshold 0.5. HD95/ASSD in pixels "
+        "over slices where both masks are non-empty; 'missed' = annotated slice with an empty "
+        "prediction (counted, not dropped). No physical units: the data has no pixel spacing."
+    )
+    ui.table(
+        [
+            "Planned contrast (patient Dice)",
+            "Test Δ",
+            "95 % bootstrap CI",
+            "Wilcoxon p",
+            "Holm p",
+            "Validation Δ",
+        ],
+        [
+            [
+                c["contrast"],
+                f"{c['mean_difference']:+.4f}",
+                f"[{c['ci95'][0]:+.4f}, {c['ci95'][1]:+.4f}]",
+                f"{c['wilcoxon']['p']:.4f}",
+                f"{c['wilcoxon']['p_holm']:.4f}",
+                f"{v['mean_difference']:+.4f}",
+            ]
+            for c, v in zip(T["contrasts"], V["contrasts"], strict=True)
+        ],
+        numeric={1, 2, 3, 4, 5},
+    )
+    st.caption(
+        "Unit: patient (Dice averaged over the 3 seeds); 16 test / 17 validation patients. Exact "
+        "Wilcoxon signed-rank, Holm over the six planned contrasts. Small differences with "
+        "intervals spanning 0 are inconclusive, not evidence of equivalence."
+    )
+    strata = ("small", "medium", "large")
+    left, right = st.columns(2, gap="large")
+    with left:
+        ui.table(
+            ["Arch", "Test pDice @ 0.5", "@ validation threshold"] + [f"{s} Dice" for s in strata],
+            [
+                [
+                    a,
+                    ms(T, a, "overlap.patient_dice"),
+                    ms(T, a, "overlap_secondary_threshold.patient_dice"),
+                ]
+                + [ms(T, a, f"size_strata.{s}.positive_slice_dice", 3) for s in strata]
+                for a in order
+            ],
+            numeric={1, 2, 3, 4, 5},
+            highlight=default,
+        )
+        st.caption(
+            "Secondary threshold: chosen per run on validation (reported separately, never "
+            "replacing 0.5). Size strata: training-set percentiles 33/67 of annotated area."
+        )
+    with right:
+        head = "classification.head"
+        mask = "classification.mask_derived"
+        ui.table(
+            ["Slice presence (test)", "AUROC", "AUPRC", "Accuracy", "F1", "Brier", "ECE"],
+            [
+                ["A5 classifier head"]
+                + [
+                    ms(T, "A5", f"{head}.{k}", 3)
+                    for k in ("auroc", "auprc", "accuracy", "f1", "brier", "ece")
+                ],
+            ]
+            + [
+                [f"{a} mask (max p)"]
+                + [ms(T, a, f"{mask}.{k}", 3) for k in ("auroc", "auprc", "accuracy", "f1")]
+                + ["—", "—"]
+                for a in order
+            ],
+            numeric={1, 2, 3, 4, 5, 6},
+        )
+        st.caption(
+            "Mask-derived presence: maximum pixel probability (> 0.5 ⇔ predicted area > 0). "
+            "Calibration only for the A5 head; probabilities are raw, not recalibrated."
+        )
+    prov = final["provenance"]
+    st.caption(
+        f"Evaluated once at commit {prov['evaluation_commit'][:7]} ({prov['started']}), protocol "
+        f"{final['protocol']} (SHA-256 {final['protocol_sha256'][:12]}), {prov['runs_evaluated']} "
+        "checkpoints hash-verified. Figures: docs/figures/m5/. Evidence: "
+        "docs/evidence/m5_final_evaluation.json."
+    )
+
+
 # ---- per-run table --------------------------------------------------------------------------
-ui.section("Per-run results")
+ui.section("Per-run results", "global Dice and IoU: validation")
+test_run = (
+    {e: m["overlap"]["patient_dice"] for e, m in final["subsets"]["test"]["per_run"].items()}
+    if final
+    else {}
+)
 show_dev = st.toggle("Include development runs (pilots, smoke tests)", key="res_dev")
 listed = sorted(
     (r for r in rows if show_dev or not r["development"]),
@@ -268,6 +434,7 @@ ui.table(
         "Epochs",
         "Best epoch",
         "Val patient Dice",
+        "Test patient Dice",
         "Global Dice",
         "IoU",
         "Train h",
@@ -282,6 +449,7 @@ ui.table(
             ui.fmt(r["epochs"]),
             ui.fmt(r["best_epoch"]),
             ui.fmt(r["best_patient_dice"], 4) + (" *" if r["status"] == "running" else ""),
+            ui.fmt(test_run.get(r["experiment"]), 4),
             ui.fmt(best(r, "global_dice"), 4),
             ui.fmt(best(r, "iou"), 4),
             ui.fmt(r["train_time_h"], 2),
@@ -290,7 +458,7 @@ ui.table(
         ]
         for r in listed
     ],
-    numeric={2, 3, 4, 5, 6, 7, 8},
+    numeric={2, 3, 4, 5, 6, 7, 8, 9},
     raw={1},
 )
 if any(r["status"] == "running" for r in listed):

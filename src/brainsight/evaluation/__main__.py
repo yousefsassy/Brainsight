@@ -380,6 +380,8 @@ def probe(_args) -> None:
         del model
         torch.cuda.empty_cache()
     result["environment"] = env
+    result["code_commit"] = _git("rev-parse", "HEAD")
+    result["working_tree_clean"] = not _git("status", "--porcelain", "--untracked-files=no")
     _write(EVIDENCE / "m5_probes.json", result)
 
 
@@ -396,6 +398,7 @@ def analyze(_args) -> None:
     result = {
         "protocol": _rel(PROTOCOL),
         "protocol_sha256": sha256(PROTOCOL),
+        "analysis_commit": _git("rev-parse", "HEAD"),
         "provenance": json.loads(
             (EVIDENCE / "m5_test_provenance.json").read_text(encoding="utf-8")
         ),
