@@ -131,6 +131,7 @@ Re-running `test` requires deleting its outputs and a decision record (protocol 
 | [EXPERIMENTAL_PROTOCOL.md](EXPERIMENTAL_PROTOCOL.md) | Training, selection, metrics, statistics, naming, budget |
 | [ROADMAP.md](ROADMAP.md) | Milestones, acceptance evidence, scope tiers |
 | [DECISIONS.md](DECISIONS.md) | Decision log with status |
+| [COMMIT_MAP.md](COMMIT_MAP.md) | Old → new commit IDs after the history rewrite (D-040) |
 | [RISKS_AND_LIMITATIONS.md](RISKS_AND_LIMITATIONS.md) | Risk register, limitations to state in the report |
 | [DEVLOG.md](DEVLOG.md) | Chronological session log |
 

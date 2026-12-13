@@ -3,6 +3,12 @@
 Newest first. One entry per working session: what changed, evidence, open items. Results are never
 written here before they exist in saved run outputs.
 
+## 2026-12-14 — History rewrite (D-040)
+
+Removed the AI `Co-Authored-By` lines from all commit messages and force-pushed `main` and
+`app-development`. Tree hashes, authors and dates verified identical. Old → new IDs: `COMMIT_MAP.md`.
+Teammates must re-clone.
+
 ## 2026-12-14 — M9 final notebook (Claude Code, Prompt #005A)
 
 No retraining, no test inference, no change to checkpoints, thresholds, results or the default model (A2
