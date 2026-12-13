@@ -3,6 +3,40 @@
 Newest first. One entry per working session: what changed, evidence, open items. Results are never
 written here before they exist in saved run outputs.
 
+## 2026-12-14 — M9 final notebook (Claude Code, Prompt #005A)
+
+No retraining, no test inference, no change to checkpoints, thresholds, results or the default model (A2
+s43). The notebook reads saved artifacts only (D-039).
+
+**Deliverables.** `notebooks/BrainSight_AI_Final_Notebook.ipynb` and `.html` (public, committed), generated
+by `scripts/build_notebook.py` from `notebooks/source/01_front.md`–`07_closing.md` (124 cells, 18 numbered
+sections: abstract → references and reproducibility) with helpers in `notebooks/brainsight_nb.py`. Private
+export with patient images: `data/notebook_private/BrainSight_AI_Final_Notebook_private.{ipynb,html}`
+(git-ignored). New uv group `notebook`; lock gained packages only, `requirements.txt` unchanged.
+
+**Content checks executed inside the notebook (all pass on a fresh kernel):** models built on CPU match the
+committed parameter counts (A1 7,763,041 … A5 9,473,607) and the latency probe's counts; A3 with γ = 0 and
+A1's backbone weights gives an output identical to A1; Holm adjustment recomputed with
+`brainsight.evaluation.stats.holm` equals the saved values on both subsets; metric conventions demonstrated
+with `segmentation_metrics` on synthetic masks (all-background predictor pixel accuracy 98.90 %; shifted
+square HD95 2.00 px, ASSD 1.00 px); quantification worked example on synthetic masks (square area 36,
+perimeter 20; disk area 1257 vs πr² 1257); the narrative validator accepts a faithful text and rejects an
+invented one (14 errors). Final cell: the 16 input artifacts are byte-unchanged (SHA-256 at start and end),
+quoted test means/SDs, the A5 − A4 contrast, the single Holm-significant contrast per subset, the rankings
+and the deployment default match the evidence.
+
+**Execution:** public build 10 s, 29 image outputs, 0 errors, 0 stderr, "patient-derived images shown: 0";
+private export 12 s, 40 image outputs, 0 errors, 11 patient-derived images. Public `.ipynb`/`.html` scanned
+for patient IDs (`TCGA_`), local paths and user names: no match. Rendered HTML inspected in a browser
+(equations, tables, diagrams). `ruff check .` and `ruff format --check .` clean; `uv run --group app pytest`
+160 passed.
+
+**Correction:** the A5 − A4 test CI lower bound is −0.0505 → −0.050; entry #004 below printed −0.051
+(fixed there, evidence unchanged).
+
+**Open:** team review of the notebook; academic report waits for template G-2; ZIP and checkpoint release;
+merge into `main` after acceptance.
+
 ## 2026-12-13 — M5 final test evaluation (Claude Code, Prompt #004)
 
 No retraining; no change to checkpoints, thresholds or the default model after test inference. Numbers
@@ -24,7 +58,7 @@ Test ranking differs from validation (D-038); A2 stays the default.
 **Planned contrasts (16 test patients, seed-averaged; 95 % bootstrap CI; exact Wilcoxon; Holm):**
 A2−A1 −0.0061 [−0.023, +0.009] p 0.56; A3−A1 −0.0216 [−0.066, +0.012] p 0.025 (Holm 0.100); A4−A2
 −0.0215 [−0.049, −0.005] p 0.016 (Holm 0.078); A4−A3 −0.0061 [−0.022, +0.009] p 0.46; **A5−A4 −0.0291
-[−0.051, −0.011] p 0.0017 (Holm 0.010)**; interaction 0.0000 [−0.021, +0.019] p 0.98. On validation only
+[−0.050, −0.011] p 0.0017 (Holm 0.010)** (lower bound corrected 2026-12-14 from −0.051, D-039); interaction 0.0000 [−0.021, +0.019] p 0.98. On validation only
 A5−A4 survives Holm as well (−0.0260, Holm 0.0009). Conclusions: no evidence that attention gates or the
 Transformer bottleneck improve patient Dice; a Transformer *disadvantage* is suggested on test but not
 established after correction and not seen on validation; no attention × Transformer interaction; the

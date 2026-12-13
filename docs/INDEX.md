@@ -4,13 +4,13 @@
 
 | | |
 |---|---|
-| Milestone | **M5 final test evaluation done** (Prompt #004, D-036–D-038) on branch `app-development`: protocol frozen and committed (`e27cfde`) before the single test inference; 15/15 checkpoints hash-verified. M8 app runtime-verified (#003D), screenshot review pending. M0–M4 accepted. Final notebook not started. |
-| Last update | 2026-12-13 (M5 final evaluation session, #004) |
+| Milestone | **M5 final test evaluation done** (Prompt #004, D-036–D-038) on branch `app-development`: protocol frozen and committed (`e27cfde`) before the single test inference; 15/15 checkpoints hash-verified. M8 app runtime-verified (#003D), screenshot review pending. M0–M4 accepted. **M9 final notebook done** (Prompt #005A, D-039), awaiting review; not merged into `main`. |
+| Last update | 2026-12-14 (M9 final notebook session, #005A) |
 | Code | `brainsight.data`, `.models` (A1–A5), `.training`, `.inference`, `.quantification`, `.reporting`, `.evaluation` (final metrics, statistics, frozen-protocol CLI), `.experiments`, `.examples`, `.reproducibility`; `app/` (Streamlit, default A2: D-033); `scripts/m5_figures.py`; `scripts/export_models.py` + `scripts/start_app.bat`; 160 tests pass with `uv run --group app pytest` |
 | Data | Verified dataset v2, cache `data/cache/lgg_v2_slices.npz`. Evidence: `docs/evidence/m1_*.json` |
 | Models / results | 15 M5 runs in `runs/` (git-ignored). **Test (once, frozen protocol):** `docs/evidence/m5_final_evaluation.json` (validation and test aggregates, contrasts, probes; no identifiers), `m5_test_provenance.json` (commit, time, hashes), `m5_probes.json`; protocol `configs/eval/m5_test_protocol.json`; figures `docs/figures/m5/` (14). Test patient Dice mean ± SD: A1 0.8650 ± 0.0198, A2 0.8588 ± 0.0105, A3 0.8434 ± 0.0076, A4 0.8373 ± 0.0132, A5 0.8082 ± 0.0312; only A5 − A4 survives Holm (−0.029, p_Holm 0.010). Validation ranking differed (A3 ≈ A2 > A4 > A1 > A5). Private (git-ignored) `data/evaluation/m5/`: per-slice records, per-patient tables, packed masks, image figures. Earlier: `m5_validation_comparison.json`, `m5_checkpoint_reload.json`, M6/M7/M8 evidence. |
-| Pending team decisions | Review D-020/D-021, D-022–D-026, D-030–D-038; D-004; M8 screenshot review; acceptance of the M5 final evaluation; authorization for the final notebook |
-| Next step | Team reviews the final evaluation (DEVLOG 2026-12-13 #004, figures) and the M8 screenshots. Then, with authorization: the final notebook from the saved artifacts (no retraining, no test re-run); merge `app-development` into `main` after acceptance. |
+| Pending team decisions | Review D-020/D-021, D-022–D-026, D-030–D-038; D-004; M8 screenshot review; acceptance of the M5 final evaluation; review of the final notebook (D-039); academic report template (G-2) |
+| Next step | Team reviews the final notebook (`notebooks/BrainSight_AI_Final_Notebook.html`; private export with patient images in local `data/notebook_private/`), the final evaluation and the M8 screenshots. Then: academic report once template G-2 arrives; ZIP and checkpoint release; merge `app-development` into `main` after acceptance. |
 
 **Memory rule:** this PC has no page file (commit limit = RAM). Run one heavyweight process at a time
 (training, pytest, inference, Ollama). Check free commit: `(Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory/1MB` (GB).
@@ -88,6 +88,18 @@ loading, LLM provider), `app/ui.py` + `app/theme.css` (components, palette). Sha
 `src/brainsight/` (`experiments`, `examples`, `quantification.agreement_overlay`). Runtime-verified in a
 browser on real checkpoints (#003D, `docs/evidence/m8_app_verification.json`); the Results page shows the
 final test evaluation separately from validation (#004).
+
+## Final notebook (M9, D-039)
+
+`notebooks/BrainSight_AI_Final_Notebook.ipynb` (+ `.html`) is generated from `notebooks/source/*.md`;
+edit the sources, never the `.ipynb`. It reads saved artifacts only (no GPU, no Ollama, no training, no
+test inference) and runs in about 10 s.
+
+```powershell
+uv sync --group app --group notebook
+uv run --group app --group notebook python scripts/build_notebook.py             # public build (committed)
+uv run --group app --group notebook python scripts/build_notebook.py --private   # + patient images, data/notebook_private/
+```
 
 ## M5 final evaluation (frozen protocol, D-036)
 

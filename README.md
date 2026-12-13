@@ -8,8 +8,8 @@ Asma Turki, Youssef Sassi, Nour Guidara, Emna Smaali.
 
 ## Status
 
-M0–M4 accepted; M5 training runs; M6–M8 (quantification, reporting, Streamlit app) are implemented with
-runtime verification pending. The current state is always in [docs/INDEX.md](docs/INDEX.md).
+M0–M4 accepted; M5 final test evaluation done; M6–M8 (quantification, reporting, Streamlit app) are
+implemented and runtime-verified; the M9 final notebook is done and awaiting review. The current state is always in [docs/INDEX.md](docs/INDEX.md).
 
 ## What it will do
 
@@ -78,6 +78,21 @@ lighter CPU-only PyTorch install is possible but has not been tested). Ollama is
 the deterministic template report is used and the reason is shown. Without checkpoints the app still
 opens and says that no checkpoint is loadable.
 
+## Final notebook (M9)
+
+[notebooks/BrainSight_AI_Final_Notebook.ipynb](notebooks/BrainSight_AI_Final_Notebook.ipynb) (rendered:
+`notebooks/BrainSight_AI_Final_Notebook.html`) presents the problem, data, architectures A1–A5, methods and
+results. It is built from `notebooks/source/` and reads only saved artifacts: no GPU, dataset, checkpoint or
+Ollama is needed, and nothing is trained or re-evaluated.
+
+```powershell
+uv sync --group app --group notebook
+uv run --group app --group notebook python scripts/build_notebook.py
+```
+
+The public build shows no patient images. `--private` writes a version with dataset images to the
+git-ignored `data/notebook_private/` (needs the local dataset cache and evaluation outputs).
+
 ## Repository layout
 
 ```
@@ -85,6 +100,7 @@ configs/splits/   frozen patient partition (byte-identical to Deliverable 2, has
 docs/             project knowledge base (start at docs/INDEX.md)
 references/       original Deliverable 2 notebook (unmodified); private materials are git-ignored
 app/              Streamlit research workstation (M8)
+notebooks/        final notebook (generated) and its Markdown sources
 scripts/          command-line tools (environment, data preparation, model profiling)
 src/brainsight/   Python package shared by scripts, notebook and app
 tests/            pytest suite

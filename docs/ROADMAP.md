@@ -14,7 +14,7 @@ the previous one is accepted and explicitly authorized.
 | M6 Quantification & reliability | Mask geometry, quantification metrics, calibration, disagreement, optional MC dropout | **Implemented and runtime-verified** on validation data (D-030); calibration and MC dropout not started | Unit tests on synthetic masks; evaluation tables |
 | M7 Reporting | Findings schema, template report, optional grounded LLM report with consistency checks | **Implemented and runtime-verified**, real qwen3:8b inference verified (D-031) | Factual-consistency evaluation; works offline |
 | M8 Streamlit app | Real inference with released checkpoints | **Runtime-verified in a browser, visual redesign done; awaiting team screenshot review** (D-026–D-029, D-033–D-035; `docs/evidence/m8_app_verification.json`) | App runs from a clean checkout following README |
-| M9 Delivery | Final notebook, academic report (template G-2), ZIP, checkpoint release | Not started | Clean-clone reproduction check |
+| M9 Delivery | Final notebook, academic report (template G-2), ZIP, checkpoint release | **Final notebook done, awaiting review** (D-039; public `notebooks/BrainSight_AI_Final_Notebook.{ipynb,html}`, private export local only). Academic report blocked on template G-2; ZIP and checkpoint release pending | Clean-clone reproduction check |
 
 ## Scope tiers
 
