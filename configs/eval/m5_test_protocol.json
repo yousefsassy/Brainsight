@@ -1,0 +1,948 @@
+{
+  "name": "M5 final test evaluation protocol",
+  "frozen_at": "2026-12-13T23:21:45",
+  "code_commit_at_freeze": "10f2444da864eb7897acd75566f630f6b3562bea",
+  "status": "FROZEN before any test-set inference; changing it requires a decision record",
+  "data": {
+    "dataset_fingerprint": "915dfeba2cd581b2c2431bd6be9014a1eb8f5d41a52d072e3a9e868fea17ccd2",
+    "split_id": "lgg_patient_split_v1",
+    "split_sha256": "1ced0557692f274305bb1d7a898958249ce6a59df9625a054baae6b0899df073",
+    "split_path": "configs/splits/lgg_patient_split_v1.json",
+    "validation_slices": 643,
+    "test_slices": 572,
+    "test_patients": 16
+  },
+  "inference": {
+    "preprocessing": "checkpoint['preprocess'] (slice_zscore, no augmentation)",
+    "precision": "bf16 autocast on CUDA, sigmoid and threshold in float32 (as training validation)",
+    "batch_size": 16,
+    "order": "manifest order",
+    "cudnn_deterministic": true,
+    "environment": {
+      "python": "3.12.11",
+      "executable": "C:\\Projects\\Brainsight\\.venv\\Scripts\\python.exe",
+      "platform": "Windows-11-10.0.26200-SP0",
+      "cpu_logical_cores": 16,
+      "torch_cuda_build": "13.0",
+      "cudnn": 92400,
+      "cuda_available": true,
+      "packages": {
+        "brainsight": "0.1.0",
+        "torch": "2.14.1+cu130",
+        "numpy": "2.5.5",
+        "pandas": "3.1.2",
+        "pillow": "13.0.0",
+        "matplotlib": "3.11.2",
+        "tqdm": "4.70.1",
+        "kagglehub": "1.0.3"
+      },
+      "gpu": {
+        "name": "NVIDIA GeForce RTX 3060",
+        "compute_capability": "8.6",
+        "vram_gib": 12.0,
+        "bf16_native": true
+      }
+    }
+  },
+  "primary": {
+    "metric": "patient macro Dice",
+    "threshold": 0.5,
+    "checkpoint": "best.pt (validation-selected, D-006)"
+  },
+  "secondary_threshold": {
+    "grid": [
+      0.05,
+      0.1,
+      0.15,
+      0.2,
+      0.25,
+      0.3,
+      0.35,
+      0.4,
+      0.45,
+      0.5,
+      0.55,
+      0.6,
+      0.65,
+      0.7,
+      0.75,
+      0.8,
+      0.85,
+      0.9,
+      0.95
+    ],
+    "rule": "per run: max validation patient Dice; ties \u2192 closest to 0.5, then lower",
+    "use": "applied once to test; reported separately, never replaces threshold 0.5"
+  },
+  "size_strata": {
+    "source": "training positive slices (n = 922), annotated area in px",
+    "percentiles": [
+      33,
+      67
+    ],
+    "edges_px": [
+      893.79,
+      2310.6300000000006
+    ],
+    "rule": "small <= p33 < medium <= p67 < large"
+  },
+  "conventions": {
+    "overlap": "both empty \u2192 Dice = IoU = precision = recall = 1; empty prediction with foreground \u2192 0; FP on empty truth \u2192 Dice = IoU = precision = 0, recall = 1 (training definitions)",
+    "boundary": "4-neighbour boundary pixels, Euclidean px between pixel centres; HD95 = max of the two directed 95th percentiles; ASSD = mean of pooled distances in both directions; only slices with both masks non-empty; 'missed' (foreground, empty prediction) and 'false_positive_on_empty' slices are counted, never dropped silently; per-patient mean, then mean over patients",
+    "units": "pixels and % of a 256 \u00d7 256 image; no physical units, no volumes"
+  },
+  "classification": {
+    "label": "slice has any annotated foreground",
+    "mask_derived_score": "max pixel probability (score > 0.5 \u21d4 predicted area > 0 at threshold 0.5)",
+    "head": "A5 sigmoid(cls_logit), threshold 0.5",
+    "metrics": "accuracy, precision, recall, specificity, F1, confusion, AUROC (rank), AUPRC (step-wise average precision), Brier, ECE (15 equal-width bins), head/mask disagreement"
+  },
+  "quantification": "area MAE (px, % of image), signed bias, relative area error on annotated slices (undefined slices counted), Pearson r, Bland\u2013Altman on slices with annotated or predicted foreground (bias \u00b1 1.96 SD), centroid distance in px when both masks are non-empty",
+  "statistics": {
+    "unit": "test patient (n = 16); per architecture, patient Dice averaged over seeds 42/43/44",
+    "contrasts": "A2\u2212A1, A3\u2212A1, A4\u2212A2, A4\u2212A3, A5\u2212A4, interaction (A4\u2212A3)\u2212(A2\u2212A1)",
+    "effect": "mean paired difference, 95 % percentile bootstrap CI (patients resampled)",
+    "bootstrap": {
+      "draws": 10000,
+      "seed": 20261213
+    },
+    "test": "exact two-sided Wilcoxon signed-rank (zeros dropped, average ranks), Holm-adjusted over the 6 contrasts",
+    "seed_spread": "mean \u00b1 sample SD over the 3 seeds for every metric (descriptive)",
+    "interpretation": "no superiority claim from p-values alone or from differences within seed SD"
+  },
+  "subgroups": {
+    "channel_availability": "docs/evidence/m1_dataset_audit.json channel_equal_to_flair: flair_only = pre_patients; post_contrast_missing = post_patients \u2212 pre_patients; complete = others (descriptive, exploratory: subgroups are small)"
+  },
+  "qualitative_examples": {
+    "model_per_arch": "seed with the highest validation patient Dice",
+    "slices": "from the deployment default's test predictions at 0.5, positive slices ranked by slice Dice: the 90th, 50th and 10th percentile slices, the worst positive slice, the empty slice with the largest false-positive area, and the positive slice of a FLAIR-only patient with median Dice; ties by patient_id, slice_index; at most one slice per patient per category"
+  },
+  "deployment_default": {
+    "arch": "A2",
+    "seed": 43,
+    "decision": "D-033",
+    "validation_patient_dice": 0.8511978784712207
+  },
+  "runs": [
+    {
+      "experiment": "a1-unet__main__s42",
+      "arch": "A1",
+      "seed": 42,
+      "run_dir": "20261213-161102_a1-unet__main__s42",
+      "checkpoint": "20261213-161102_a1-unet__main__s42/best.pt",
+      "sha256": "0372705053a20e268525dab79d952799c82eb8952f6d846aaef91a470f009529",
+      "bytes": 31117843,
+      "best_epoch": 59,
+      "validation_patient_dice_logged": 0.845033529093625,
+      "validation_patient_dice_recomputed": 0.845033529093625,
+      "model_config": {
+        "arch": "A1",
+        "transformer_dropout": 0.1,
+        "gamma_init": 0.0,
+        "cls_dropout": 0.1,
+        "code_name": "unet",
+        "name": "Standard U-Net",
+        "attention_gates": false,
+        "transformer": false,
+        "classification": false
+      },
+      "secondary_threshold": 0.05,
+      "validation_threshold_curve": {
+        "0.05": 0.8496857516306334,
+        "0.1": 0.8488845554961975,
+        "0.15": 0.8483841172688261,
+        "0.2": 0.847844420956798,
+        "0.25": 0.8475179418777494,
+        "0.3": 0.846919518585511,
+        "0.35": 0.8464691113335637,
+        "0.4": 0.8459991133345386,
+        "0.45": 0.8455079697260203,
+        "0.5": 0.845033529093625,
+        "0.55": 0.8445202886103109,
+        "0.6": 0.8440018845901874,
+        "0.65": 0.8433427944140653,
+        "0.7": 0.8426417243121469,
+        "0.75": 0.8418329747259885,
+        "0.8": 0.8409819324033754,
+        "0.85": 0.8396657243266207,
+        "0.9": 0.8377016113226992,
+        "0.95": 0.8327345096481384
+      },
+      "git": [
+        [
+          "start",
+          "b4d1ec4ea683313ff7830e6b4debcd11905862ea",
+          "dirty=False"
+        ]
+      ],
+      "resumed": false,
+      "dirty_at_start_or_resume": false
+    },
+    {
+      "experiment": "a1-unet__main__s43",
+      "arch": "A1",
+      "seed": 43,
+      "run_dir": "20261213-175630_a1-unet__main__s43",
+      "checkpoint": "20261213-175630_a1-unet__main__s43/best.pt",
+      "sha256": "59499b3531647645a1d0d3e70546d712e8cd086279954130c0bb27a540721c7a",
+      "bytes": 31117843,
+      "best_epoch": 21,
+      "validation_patient_dice_logged": 0.8344678250152173,
+      "validation_patient_dice_recomputed": 0.8344678250152173,
+      "model_config": {
+        "arch": "A1",
+        "transformer_dropout": 0.1,
+        "gamma_init": 0.0,
+        "cls_dropout": 0.1,
+        "code_name": "unet",
+        "name": "Standard U-Net",
+        "attention_gates": false,
+        "transformer": false,
+        "classification": false
+      },
+      "secondary_threshold": 0.3,
+      "validation_threshold_curve": {
+        "0.05": 0.831957132436535,
+        "0.1": 0.833586090757944,
+        "0.15": 0.8341824429568125,
+        "0.2": 0.834692722221327,
+        "0.25": 0.8348193013886754,
+        "0.3": 0.8348216447221752,
+        "0.35": 0.8347172042495549,
+        "0.4": 0.8347097896459456,
+        "0.45": 0.8346188633902044,
+        "0.5": 0.8344678250152173,
+        "0.55": 0.8342042621083333,
+        "0.6": 0.8339821044419626,
+        "0.65": 0.8337335718938048,
+        "0.7": 0.8333916448165395,
+        "0.75": 0.8327268342277482,
+        "0.8": 0.831902059404654,
+        "0.85": 0.8306694627111068,
+        "0.9": 0.8279392905988581,
+        "0.95": 0.8191694265409415
+      },
+      "git": [
+        [
+          "start",
+          "187e34069d8712ab17a17d34875e18be91b40e33",
+          "dirty=False"
+        ]
+      ],
+      "resumed": false,
+      "dirty_at_start_or_resume": false
+    },
+    {
+      "experiment": "a1-unet__main__s44",
+      "arch": "A1",
+      "seed": 44,
+      "run_dir": "20261213-192323_a1-unet__main__s44",
+      "checkpoint": "20261213-192323_a1-unet__main__s44/best.pt",
+      "sha256": "9cd52ee77db899ffe6c0c20682644a77d89344da29c2768bb08fdd319b70f8d3",
+      "bytes": 31117843,
+      "best_epoch": 30,
+      "validation_patient_dice_logged": 0.8400081261077385,
+      "validation_patient_dice_recomputed": 0.8400081261077385,
+      "model_config": {
+        "arch": "A1",
+        "transformer_dropout": 0.1,
+        "gamma_init": 0.0,
+        "cls_dropout": 0.1,
+        "code_name": "unet",
+        "name": "Standard U-Net",
+        "attention_gates": false,
+        "transformer": false,
+        "classification": false
+      },
+      "secondary_threshold": 0.15,
+      "validation_threshold_curve": {
+        "0.05": 0.841260371557838,
+        "0.1": 0.841849312848596,
+        "0.15": 0.8420274186328007,
+        "0.2": 0.8419484086547184,
+        "0.25": 0.8417764092775452,
+        "0.3": 0.8413370154152552,
+        "0.35": 0.8411054070254541,
+        "0.4": 0.8408092341944154,
+        "0.45": 0.8404414900484606,
+        "0.5": 0.8400081261077385,
+        "0.55": 0.8395211243485016,
+        "0.6": 0.8389626667995129,
+        "0.65": 0.8384410642783835,
+        "0.7": 0.8377944178946636,
+        "0.75": 0.837140596088047,
+        "0.8": 0.8360967534808401,
+        "0.85": 0.8345380217307271,
+        "0.9": 0.831865870433879,
+        "0.95": 0.8249057385563412
+      },
+      "git": [
+        [
+          "start",
+          "187e34069d8712ab17a17d34875e18be91b40e33",
+          "dirty=False"
+        ]
+      ],
+      "resumed": false,
+      "dirty_at_start_or_resume": false
+    },
+    {
+      "experiment": "a2-attention_unet__main__s42",
+      "arch": "A2",
+      "seed": 42,
+      "run_dir": "20261213-163937_a2-attention_unet__main__s42",
+      "checkpoint": "20261213-163937_a2-attention_unet__main__s42/best.pt",
+      "sha256": "e0bbbb8c0fec2c87b8be678e766b7070285b94706533846638cc9faaeec3b76f",
+      "bytes": 32171115,
+      "best_epoch": 33,
+      "validation_patient_dice_logged": 0.85112973865217,
+      "validation_patient_dice_recomputed": 0.85112973865217,
+      "model_config": {
+        "arch": "A2",
+        "transformer_dropout": 0.1,
+        "gamma_init": 0.0,
+        "cls_dropout": 0.1,
+        "code_name": "attention_unet",
+        "name": "Attention U-Net",
+        "attention_gates": true,
+        "transformer": false,
+        "classification": false
+      },
+      "secondary_threshold": 0.3,
+      "validation_threshold_curve": {
+        "0.05": 0.8494419856551289,
+        "0.1": 0.8506354299656387,
+        "0.15": 0.8512226060838723,
+        "0.2": 0.8514042805826303,
+        "0.25": 0.8515663456263711,
+        "0.3": 0.8517601148121325,
+        "0.35": 0.8516816319824693,
+        "0.4": 0.8515522313148015,
+        "0.45": 0.8514409461844175,
+        "0.5": 0.85112973865217,
+        "0.55": 0.850956883956674,
+        "0.6": 0.8507698046613955,
+        "0.65": 0.8504003392650678,
+        "0.7": 0.8499099734725805,
+        "0.75": 0.8493489274444688,
+        "0.8": 0.8487037552350344,
+        "0.85": 0.8476671125962592,
+        "0.9": 0.8458760597695164,
+        "0.95": 0.8414596295020523
+      },
+      "git": [
+        [
+          "start",
+          "b4d1ec4ea683313ff7830e6b4debcd11905862ea",
+          "dirty=False"
+        ]
+      ],
+      "resumed": false,
+      "dirty_at_start_or_resume": false
+    },
+    {
+      "experiment": "a2-attention_unet__main__s43",
+      "arch": "A2",
+      "seed": 43,
+      "run_dir": "20261213-181016_a2-attention_unet__main__s43",
+      "checkpoint": "20261213-181016_a2-attention_unet__main__s43/best.pt",
+      "sha256": "c81e9d07dfda33569052283f429f31177d2eaf230a3984ed36e67fd468e3b154",
+      "bytes": 32171115,
+      "best_epoch": 41,
+      "validation_patient_dice_logged": 0.8511978784712207,
+      "validation_patient_dice_recomputed": 0.8511978784712207,
+      "model_config": {
+        "arch": "A2",
+        "transformer_dropout": 0.1,
+        "gamma_init": 0.0,
+        "cls_dropout": 0.1,
+        "code_name": "attention_unet",
+        "name": "Attention U-Net",
+        "attention_gates": true,
+        "transformer": false,
+        "classification": false
+      },
+      "secondary_threshold": 0.1,
+      "validation_threshold_curve": {
+        "0.05": 0.8543225528665905,
+        "0.1": 0.8543584882006503,
+        "0.15": 0.8540308369005453,
+        "0.2": 0.8535381465317853,
+        "0.25": 0.8531531754509976,
+        "0.3": 0.8528129083000565,
+        "0.35": 0.8525074029442785,
+        "0.4": 0.8520718267094917,
+        "0.45": 0.8517036755728459,
+        "0.5": 0.8511978784712207,
+        "0.55": 0.8506409995276295,
+        "0.6": 0.85005069704541,
+        "0.65": 0.8494839499100165,
+        "0.7": 0.8486947874148729,
+        "0.75": 0.8478336854132538,
+        "0.8": 0.8468499215859927,
+        "0.85": 0.8453889547647057,
+        "0.9": 0.8428511028582562,
+        "0.95": 0.8369299741855799
+      },
+      "git": [
+        [
+          "start",
+          "187e34069d8712ab17a17d34875e18be91b40e33",
+          "dirty=False"
+        ]
+      ],
+      "resumed": false,
+      "dirty_at_start_or_resume": false
+    },
+    {
+      "experiment": "a2-attention_unet__main__s44",
+      "arch": "A2",
+      "seed": 44,
+      "run_dir": "20261213-194034_a2-attention_unet__main__s44",
+      "checkpoint": "20261213-194034_a2-attention_unet__main__s44/best.pt",
+      "sha256": "22591636cf8ebacd64736d77230675eeb6c648bc3e44d0bce2d23464459c1d13",
+      "bytes": 32171115,
+      "best_epoch": 23,
+      "validation_patient_dice_logged": 0.8408724875565715,
+      "validation_patient_dice_recomputed": 0.8408724875565715,
+      "model_config": {
+        "arch": "A2",
+        "transformer_dropout": 0.1,
+        "gamma_init": 0.0,
+        "cls_dropout": 0.1,
+        "code_name": "attention_unet",
+        "name": "Attention U-Net",
+        "attention_gates": true,
+        "transformer": false,
+        "classification": false
+      },
+      "secondary_threshold": 0.1,
+      "validation_threshold_curve": {
+        "0.05": 0.8427493700679468,
+        "0.1": 0.843689020608439,
+        "0.15": 0.8436139276313839,
+        "0.2": 0.8435558200365125,
+        "0.25": 0.8432360515517154,
+        "0.3": 0.8428802579877595,
+        "0.35": 0.842396329166065,
+        "0.4": 0.8419352223563895,
+        "0.45": 0.8414028443710726,
+        "0.5": 0.8408724875565715,
+        "0.55": 0.8402663970973742,
+        "0.6": 0.8394728536945809,
+        "0.65": 0.8386466243933808,
+        "0.7": 0.8377816913574061,
+        "0.75": 0.8364637250155753,
+        "0.8": 0.8348501841134663,
+        "0.85": 0.8323264809460008,
+        "0.9": 0.8281583182893616,
+        "0.95": 0.8152351609033329
+      },
+      "git": [
+        [
+          "start",
+          "187e34069d8712ab17a17d34875e18be91b40e33",
+          "dirty=False"
+        ]
+      ],
+      "resumed": false,
+      "dirty_at_start_or_resume": false
+    },
+    {
+      "experiment": "a3-transformer_unet__main__s42",
+      "arch": "A3",
+      "seed": 42,
+      "run_dir": "20261213-171328_a3-transformer_unet__main__s42",
+      "checkpoint": "20261213-171328_a3-transformer_unet__main__s42/best.pt",
+      "sha256": "ed665a0342451f0c0d16c5d5dc80b746f232cbfde2f0889010cac139b1c784c0",
+      "bytes": 36662611,
+      "best_epoch": 25,
+      "validation_patient_dice_logged": 0.846326496043744,
+      "validation_patient_dice_recomputed": 0.846326496043744,
+      "model_config": {
+        "arch": "A3",
+        "transformer_dropout": 0.1,
+        "gamma_init": 0.0,
+        "cls_dropout": 0.1,
+        "code_name": "transformer_unet",
+        "name": "U-Net + Transformer bottleneck",
+        "attention_gates": false,
+        "transformer": true,
+        "classification": false
+      },
+      "secondary_threshold": 0.65,
+      "validation_threshold_curve": {
+        "0.05": 0.8367713499998537,
+        "0.1": 0.8406575328552374,
+        "0.15": 0.8425885566817339,
+        "0.2": 0.8437681117786724,
+        "0.25": 0.844572605766954,
+        "0.3": 0.8451046694709423,
+        "0.35": 0.8455244055489887,
+        "0.4": 0.8459309957352725,
+        "0.45": 0.8461041950276817,
+        "0.5": 0.846326496043744,
+        "0.55": 0.8465858435989774,
+        "0.6": 0.8466248599013442,
+        "0.65": 0.8466714976378744,
+        "0.7": 0.846652711917076,
+        "0.75": 0.8466290177756098,
+        "0.8": 0.8463644495802989,
+        "0.85": 0.8457273636848015,
+        "0.9": 0.8441292409036388,
+        "0.95": 0.8376688848781626
+      },
+      "git": [
+        [
+          "start",
+          "b4d1ec4ea683313ff7830e6b4debcd11905862ea",
+          "dirty=True"
+        ],
+        [
+          "resume@1",
+          "af3f2504e517a8a99f3b783bc7eb43a049227558",
+          "dirty=False"
+        ]
+      ],
+      "resumed": true,
+      "dirty_at_start_or_resume": true
+    },
+    {
+      "experiment": "a3-transformer_unet__main__s43",
+      "arch": "A3",
+      "seed": 43,
+      "run_dir": "20261213-184951_a3-transformer_unet__main__s43",
+      "checkpoint": "20261213-184951_a3-transformer_unet__main__s43/best.pt",
+      "sha256": "bef6ba868fd6c68c8c0f40a7df8299d6f7004c3e03fff8f3897c32c5457246b7",
+      "bytes": 36662611,
+      "best_epoch": 37,
+      "validation_patient_dice_logged": 0.8526988440405114,
+      "validation_patient_dice_recomputed": 0.8526988440405114,
+      "model_config": {
+        "arch": "A3",
+        "transformer_dropout": 0.1,
+        "gamma_init": 0.0,
+        "cls_dropout": 0.1,
+        "code_name": "transformer_unet",
+        "name": "U-Net + Transformer bottleneck",
+        "attention_gates": false,
+        "transformer": true,
+        "classification": false
+      },
+      "secondary_threshold": 0.4,
+      "validation_threshold_curve": {
+        "0.05": 0.8496788047987243,
+        "0.1": 0.8513388915119451,
+        "0.15": 0.8519554931031477,
+        "0.2": 0.8523157860724118,
+        "0.25": 0.8525724884754133,
+        "0.3": 0.8526438408000875,
+        "0.35": 0.8527847241353443,
+        "0.4": 0.8528422288813013,
+        "0.45": 0.852823198064114,
+        "0.5": 0.8526988440405114,
+        "0.55": 0.8526345807804909,
+        "0.6": 0.8525491727227544,
+        "0.65": 0.852367008741954,
+        "0.7": 0.8522072173462283,
+        "0.75": 0.8520385036854417,
+        "0.8": 0.8516737351989491,
+        "0.85": 0.8510285625339592,
+        "0.9": 0.8499767993749917,
+        "0.95": 0.8469518866335466
+      },
+      "git": [
+        [
+          "start",
+          "187e34069d8712ab17a17d34875e18be91b40e33",
+          "dirty=False"
+        ]
+      ],
+      "resumed": false,
+      "dirty_at_start_or_resume": false
+    },
+    {
+      "experiment": "a3-transformer_unet__main__s44",
+      "arch": "A3",
+      "seed": 44,
+      "run_dir": "20261213-201954_a3-transformer_unet__main__s44",
+      "checkpoint": "20261213-201954_a3-transformer_unet__main__s44/best.pt",
+      "sha256": "2cb472d2ec27bbe10fcf15e23ae429a26dc8026ffecba8b109285525ca8305f8",
+      "bytes": 36662611,
+      "best_epoch": 38,
+      "validation_patient_dice_logged": 0.8445315567909395,
+      "validation_patient_dice_recomputed": 0.8445315567909395,
+      "model_config": {
+        "arch": "A3",
+        "transformer_dropout": 0.1,
+        "gamma_init": 0.0,
+        "cls_dropout": 0.1,
+        "code_name": "transformer_unet",
+        "name": "U-Net + Transformer bottleneck",
+        "attention_gates": false,
+        "transformer": true,
+        "classification": false
+      },
+      "secondary_threshold": 0.2,
+      "validation_threshold_curve": {
+        "0.05": 0.8453810616201997,
+        "0.1": 0.8460467717130259,
+        "0.15": 0.8460417296216369,
+        "0.2": 0.8460798996244457,
+        "0.25": 0.8459961167621483,
+        "0.3": 0.8456813053823816,
+        "0.35": 0.8454920571480687,
+        "0.4": 0.8451630003685047,
+        "0.45": 0.8448366327980712,
+        "0.5": 0.8445315567909395,
+        "0.55": 0.8441978324980624,
+        "0.6": 0.8439758916107005,
+        "0.65": 0.8436446053347826,
+        "0.7": 0.8432342330028155,
+        "0.75": 0.8425816771283633,
+        "0.8": 0.8418873460905292,
+        "0.85": 0.8405225486847548,
+        "0.9": 0.8383592364620425,
+        "0.95": 0.8324411177000136
+      },
+      "git": [
+        [
+          "start",
+          "187e34069d8712ab17a17d34875e18be91b40e33",
+          "dirty=False"
+        ]
+      ],
+      "resumed": false,
+      "dirty_at_start_or_resume": false
+    },
+    {
+      "experiment": "a4-hybrid_unet__main__s42",
+      "arch": "A4",
+      "seed": 42,
+      "run_dir": "20261213-165948_a4-hybrid_unet__main__s42",
+      "checkpoint": "20261213-165948_a4-hybrid_unet__main__s42/best.pt",
+      "sha256": "1c5e4e3490d00bf36e397c8f349e0bb15766f7f546271fd78a9c0b2fa7cad7f8",
+      "bytes": 37715883,
+      "best_epoch": 26,
+      "validation_patient_dice_logged": 0.8406846416398401,
+      "validation_patient_dice_recomputed": 0.8406846416398401,
+      "model_config": {
+        "arch": "A4",
+        "transformer_dropout": 0.1,
+        "gamma_init": 0.0,
+        "cls_dropout": 0.1,
+        "code_name": "hybrid_unet",
+        "name": "Hybrid Transformer Attention U-Net",
+        "attention_gates": true,
+        "transformer": true,
+        "classification": false
+      },
+      "secondary_threshold": 0.45,
+      "validation_threshold_curve": {
+        "0.05": 0.8361861149328778,
+        "0.1": 0.8387052139530182,
+        "0.15": 0.8393619996321817,
+        "0.2": 0.8399596599487719,
+        "0.25": 0.8402693070804568,
+        "0.3": 0.8405011449445814,
+        "0.35": 0.8407714361995304,
+        "0.4": 0.8407755134859507,
+        "0.45": 0.8407791590484144,
+        "0.5": 0.8406846416398401,
+        "0.55": 0.8405840842709231,
+        "0.6": 0.8404232358480108,
+        "0.65": 0.8404217950052343,
+        "0.7": 0.8400918761288202,
+        "0.75": 0.8398610613720956,
+        "0.8": 0.8394538932980931,
+        "0.85": 0.8388824608719287,
+        "0.9": 0.8377244551828338,
+        "0.95": 0.8340350510732798
+      },
+      "git": [
+        [
+          "start",
+          "b4d1ec4ea683313ff7830e6b4debcd11905862ea",
+          "dirty=False"
+        ],
+        [
+          "resume@30",
+          "b4d1ec4ea683313ff7830e6b4debcd11905862ea",
+          "dirty=True"
+        ]
+      ],
+      "resumed": true,
+      "dirty_at_start_or_resume": true
+    },
+    {
+      "experiment": "a4-hybrid_unet__main__s43",
+      "arch": "A4",
+      "seed": 43,
+      "run_dir": "20261213-183349_a4-hybrid_unet__main__s43",
+      "checkpoint": "20261213-183349_a4-hybrid_unet__main__s43/best.pt",
+      "sha256": "3bb1da6a5b9c58a36da5049da5c96cb3a1af14451a87cc739cc594573117b8a1",
+      "bytes": 37715883,
+      "best_epoch": 21,
+      "validation_patient_dice_logged": 0.8440430231451342,
+      "validation_patient_dice_recomputed": 0.8440430231451342,
+      "model_config": {
+        "arch": "A4",
+        "transformer_dropout": 0.1,
+        "gamma_init": 0.0,
+        "cls_dropout": 0.1,
+        "code_name": "hybrid_unet",
+        "name": "Hybrid Transformer Attention U-Net",
+        "attention_gates": true,
+        "transformer": true,
+        "classification": false
+      },
+      "secondary_threshold": 0.6,
+      "validation_threshold_curve": {
+        "0.05": 0.8366353133337542,
+        "0.1": 0.8398134981998898,
+        "0.15": 0.8411168836115179,
+        "0.2": 0.8419071189273921,
+        "0.25": 0.8425019542846155,
+        "0.3": 0.8430487689145207,
+        "0.35": 0.8433641106734034,
+        "0.4": 0.8436139458753548,
+        "0.45": 0.8438927692185091,
+        "0.5": 0.8440430231451342,
+        "0.55": 0.8440154039600741,
+        "0.6": 0.8441953952347316,
+        "0.65": 0.8441511288472113,
+        "0.7": 0.8440451748023026,
+        "0.75": 0.8438123501672941,
+        "0.8": 0.8434471200402571,
+        "0.85": 0.8426367850895916,
+        "0.9": 0.8409163731103734,
+        "0.95": 0.8351376190243035
+      },
+      "git": [
+        [
+          "start",
+          "187e34069d8712ab17a17d34875e18be91b40e33",
+          "dirty=False"
+        ]
+      ],
+      "resumed": false,
+      "dirty_at_start_or_resume": false
+    },
+    {
+      "experiment": "a4-hybrid_unet__main__s44",
+      "arch": "A4",
+      "seed": 44,
+      "run_dir": "20261213-195625_a4-hybrid_unet__main__s44",
+      "checkpoint": "20261213-195625_a4-hybrid_unet__main__s44/best.pt",
+      "sha256": "46e2da676ec3fcc1405ef797fa657f43675fbb9afd3fae15a5a576435396ae25",
+      "bytes": 37715883,
+      "best_epoch": 38,
+      "validation_patient_dice_logged": 0.8480226304919551,
+      "validation_patient_dice_recomputed": 0.8480226304919551,
+      "model_config": {
+        "arch": "A4",
+        "transformer_dropout": 0.1,
+        "gamma_init": 0.0,
+        "cls_dropout": 0.1,
+        "code_name": "hybrid_unet",
+        "name": "Hybrid Transformer Attention U-Net",
+        "attention_gates": true,
+        "transformer": true,
+        "classification": false
+      },
+      "secondary_threshold": 0.6,
+      "validation_threshold_curve": {
+        "0.05": 0.8430428655996857,
+        "0.1": 0.8452458982660903,
+        "0.15": 0.846207389536617,
+        "0.2": 0.8469033004815701,
+        "0.25": 0.847336329322055,
+        "0.3": 0.8475491519507387,
+        "0.35": 0.8477491843477174,
+        "0.4": 0.8479682074486087,
+        "0.45": 0.8479919862775229,
+        "0.5": 0.8480226304919551,
+        "0.55": 0.84812906970435,
+        "0.6": 0.8482021416474514,
+        "0.65": 0.8481552005353938,
+        "0.7": 0.8481578286335721,
+        "0.75": 0.8479952243082064,
+        "0.8": 0.8478461731507813,
+        "0.85": 0.8475095170918878,
+        "0.9": 0.846426189719677,
+        "0.95": 0.8434267722889691
+      },
+      "git": [
+        [
+          "start",
+          "187e34069d8712ab17a17d34875e18be91b40e33",
+          "dirty=False"
+        ]
+      ],
+      "resumed": false,
+      "dirty_at_start_or_resume": false
+    },
+    {
+      "experiment": "a5-multitask_hybrid_unet__main__s42",
+      "arch": "A5",
+      "seed": 42,
+      "run_dir": "20261213-174240_a5-multitask_hybrid_unet__main__s42",
+      "checkpoint": "20261213-174240_a5-multitask_hybrid_unet__main__s42/best.pt",
+      "sha256": "2c2b29a51ba80f3a0146ae6d6d339f2a000966b36794099303e27714cfa75a69",
+      "bytes": 37980771,
+      "best_epoch": 16,
+      "validation_patient_dice_logged": 0.8243267276119801,
+      "validation_patient_dice_recomputed": 0.8243267276119801,
+      "model_config": {
+        "arch": "A5",
+        "transformer_dropout": 0.1,
+        "gamma_init": 0.0,
+        "cls_dropout": 0.1,
+        "code_name": "multitask_hybrid_unet",
+        "name": "BrainSight Multi-task Hybrid",
+        "attention_gates": true,
+        "transformer": true,
+        "classification": true
+      },
+      "secondary_threshold": 0.75,
+      "validation_threshold_curve": {
+        "0.05": 0.800637445623626,
+        "0.1": 0.8117545420626927,
+        "0.15": 0.815886405141732,
+        "0.2": 0.8184111815924882,
+        "0.25": 0.8201983210982601,
+        "0.3": 0.8214327364132055,
+        "0.35": 0.8224861449159102,
+        "0.4": 0.823269046458798,
+        "0.45": 0.8239296535879409,
+        "0.5": 0.8243267276119801,
+        "0.55": 0.8247262984674034,
+        "0.6": 0.8250152860822879,
+        "0.65": 0.8251888898868435,
+        "0.7": 0.8251890796447119,
+        "0.75": 0.8252292564299513,
+        "0.8": 0.8247860935398544,
+        "0.85": 0.8237863615338482,
+        "0.9": 0.8214355645166154,
+        "0.95": 0.8124767072339187
+      },
+      "git": [
+        [
+          "start",
+          "af3f2504e517a8a99f3b783bc7eb43a049227558",
+          "dirty=True"
+        ]
+      ],
+      "resumed": false,
+      "dirty_at_start_or_resume": true
+    },
+    {
+      "experiment": "a5-multitask_hybrid_unet__main__s43",
+      "arch": "A5",
+      "seed": 43,
+      "run_dir": "20261213-191057_a5-multitask_hybrid_unet__main__s43",
+      "checkpoint": "20261213-191057_a5-multitask_hybrid_unet__main__s43/best.pt",
+      "sha256": "a0af4f883547d68c4781c7fdd607d97c28966f11566b34ce0b59728161ae12bc",
+      "bytes": 37980771,
+      "best_epoch": 13,
+      "validation_patient_dice_logged": 0.7984872369060667,
+      "validation_patient_dice_recomputed": 0.7984872369060667,
+      "model_config": {
+        "arch": "A5",
+        "transformer_dropout": 0.1,
+        "gamma_init": 0.0,
+        "cls_dropout": 0.1,
+        "code_name": "multitask_hybrid_unet",
+        "name": "BrainSight Multi-task Hybrid",
+        "attention_gates": true,
+        "transformer": true,
+        "classification": true
+      },
+      "secondary_threshold": 0.55,
+      "validation_threshold_curve": {
+        "0.05": 0.7455205534724076,
+        "0.1": 0.7805638545756243,
+        "0.15": 0.7910650706103699,
+        "0.2": 0.7944059275203471,
+        "0.25": 0.7955371481433018,
+        "0.3": 0.796731493360957,
+        "0.35": 0.7973923053664823,
+        "0.4": 0.7979316627116277,
+        "0.45": 0.7982632708592353,
+        "0.5": 0.7984872369060667,
+        "0.55": 0.7984973052380472,
+        "0.6": 0.7984516419710523,
+        "0.65": 0.7984315238561669,
+        "0.7": 0.7981160972734809,
+        "0.75": 0.7974465350772407,
+        "0.8": 0.7958770003762684,
+        "0.85": 0.7929886284605716,
+        "0.9": 0.7849331733436881,
+        "0.95": 0.7557227710826623
+      },
+      "git": [
+        [
+          "start",
+          "187e34069d8712ab17a17d34875e18be91b40e33",
+          "dirty=False"
+        ]
+      ],
+      "resumed": false,
+      "dirty_at_start_or_resume": false
+    },
+    {
+      "experiment": "a5-multitask_hybrid_unet__main__s44",
+      "arch": "A5",
+      "seed": 44,
+      "run_dir": "20261213-204121_a5-multitask_hybrid_unet__main__s44",
+      "checkpoint": "20261213-204121_a5-multitask_hybrid_unet__main__s44/best.pt",
+      "sha256": "219826a7dce620e88c1e5221eb9362588efb3bed3001ec759c3d260d0c379750",
+      "bytes": 37980771,
+      "best_epoch": 47,
+      "validation_patient_dice_logged": 0.8318207720013547,
+      "validation_patient_dice_recomputed": 0.8318207720013547,
+      "model_config": {
+        "arch": "A5",
+        "transformer_dropout": 0.1,
+        "gamma_init": 0.0,
+        "cls_dropout": 0.1,
+        "code_name": "multitask_hybrid_unet",
+        "name": "BrainSight Multi-task Hybrid",
+        "attention_gates": true,
+        "transformer": true,
+        "classification": true
+      },
+      "secondary_threshold": 0.1,
+      "validation_threshold_curve": {
+        "0.05": 0.8338710875678343,
+        "0.1": 0.8341056500480569,
+        "0.15": 0.8338995328391112,
+        "0.2": 0.8336509580216762,
+        "0.25": 0.833471874628496,
+        "0.3": 0.8332618591765845,
+        "0.35": 0.8329244929257527,
+        "0.4": 0.8325435012595724,
+        "0.45": 0.8322755276313228,
+        "0.5": 0.8318207720013547,
+        "0.55": 0.8313286166770475,
+        "0.6": 0.8309265058469506,
+        "0.65": 0.8302635868947734,
+        "0.7": 0.8296780533476096,
+        "0.75": 0.8289669979646567,
+        "0.8": 0.8278986566350047,
+        "0.85": 0.8265311414668919,
+        "0.9": 0.8244867481261315,
+        "0.95": 0.8193111948816966
+      },
+      "git": [
+        [
+          "start",
+          "187e34069d8712ab17a17d34875e18be91b40e33",
+          "dirty=False"
+        ]
+      ],
+      "resumed": false,
+      "dirty_at_start_or_resume": false
+    }
+  ]
+}
