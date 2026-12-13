@@ -1,0 +1,46 @@
+# --- Python / tooling ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+build/
+dist/
+
+# --- Secrets and local environment (never commit) ---
+.env
+.env.*
+!.env.example
+*.pem
+kaggle.json
+
+# --- Data: datasets, caches and extracted archives stay local ---
+data/*
+!data/README.md
+*.tif
+*.tiff
+*.nii
+*.nii.gz
+*.dcm
+
+# --- Model artifacts and raw run outputs (distributed outside Git) ---
+checkpoints/*
+!checkpoints/README.md
+runs/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+
+# --- Reference material that must not be published (repo is public) ---
+references/private/
+
+# --- OS / editors ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

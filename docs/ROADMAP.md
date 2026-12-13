@@ -1,0 +1,25 @@
+# Roadmap
+
+Milestones are M0–M9 (architectures are A1–A5, see ARCHITECTURE.md). Each milestone starts only after
+the previous one is accepted and explicitly authorized.
+
+| Milestone | Scope | Status | Acceptance evidence |
+|---|---|---|---|
+| **M0** Foundation | Environment, audit, repo, docs, smoke tests | **Done — awaiting review** | This repository at the M0 commit; tests pass |
+| M1 Data pipeline | Acquisition (pinned v2), pairing, dedup, structural checks, frozen-split loading, preprocessing, augmentation, Dataset/DataLoaders, RAM cache; re-verify all D2 statistics; investigate missed patients, channel replacement, TIFF spacing tags, license; resolve N-06 | Not started | Recomputed counts and fingerprint `915dfeba…` match D2; tests for pairing, split, transforms, geometry, loader reproducibility |
+| M2 Baselines | A1 and A2 as tested modules; shape/param tests | Not started | A1 params = 7,763,041; forward/backward tests |
+| M3 Advanced models | Transformer bottleneck, A3, A4, A5 | Not started | Shape, param, γ = 0 equivalence and gradient tests |
+| M4 Training infrastructure | Config files, train loop, losses (D-011 pilot), schedule, early stopping, checkpoints, run directories, timing/memory logging | Not started | Short smoke training run on real data; resume/reload test |
+| M5 Experiments | Train in-scope models × 3 seeds; evaluate; single test evaluation; statistics; figures | Not started | Results tables reproducible from saved runs |
+| M6 Quantification & reliability | Mask geometry, quantification metrics, calibration, disagreement, optional MC dropout | Not started | Unit tests on synthetic masks; evaluation tables |
+| M7 Reporting | Findings schema, template report, optional grounded LLM report with consistency checks | Not started | Factual-consistency evaluation; works offline |
+| M8 Streamlit app | Real inference with released checkpoints | Not started | App runs from a clean checkout following README |
+| M9 Delivery | Final notebook, academic report (template G-2), ZIP, checkpoint release | Not started | Clean-clone reproduction check |
+
+## Scope tiers
+
+- **Minimum (must ship):** A1, A2, A4; full metric suite; quantification; template report; Streamlit app;
+  notebook; report.
+- **Desired:** A3 (completes the 2 × 2 design, low marginal cost), A5, grounded LLM-generated report
+  (named in the professor's notes, N-09; the template report is the guaranteed fallback).
+- **Stretch:** MC dropout uncertainty.

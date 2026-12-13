@@ -1,0 +1,62 @@
+[project]
+name = "brainsight"
+version = "0.1.0"
+description = "BrainSight AI: hybrid CNN-Transformer segmentation of FLAIR abnormality in brain MRI (CS495 academic research prototype, not a medical device)."
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+authors = [
+    { name = "Asma Turki" },
+    { name = "Youssef Sassi" },
+    { name = "Nour Guidara" },
+    { name = "Emna Smaali" },
+]
+# Bounds stay loose so Colab can keep its preinstalled PyTorch; uv.lock pins the
+# exact reference environment (see docs/DECISIONS.md D-002).
+dependencies = [
+    "torch>=2.4",
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "pillow>=10.4",
+    "matplotlib>=3.9",
+    "tqdm>=4.66",
+    "kagglehub>=0.3",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/brainsight"]
+
+[tool.uv]
+# Same torch release on every platform in the lock (matches the Colab run of Deliverable 2).
+constraint-dependencies = ["torch==2.14.*"]
+
+# CUDA 13.0 wheels on Windows/Linux (driver must support CUDA >= 13.0); macOS uses PyPI.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu130", marker = "sys_platform == 'win32' or sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = ["gpu: needs a CUDA GPU (skipped automatically when none is available)"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["references"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "NPY", "SIM"]

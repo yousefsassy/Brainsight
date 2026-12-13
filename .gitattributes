@@ -1,0 +1,6 @@
+* text=auto eol=lf
+# Byte-exact files: their SHA-256 is recorded in docs, so Git must never rewrite them.
+references/** -text
+configs/splits/*.json -text
+*.png binary
+*.pdf binary
