@@ -1,8 +1,8 @@
 # Architecture
 
-Status: **PROPOSED** for everything not yet implemented. Only the Deliverable 2 U-Net (A1) exists, in the
-reference notebook. Numbers marked *measured* come from M0 scratch measurements; *estimated* numbers
-must be re-measured when the models are implemented (M2–M3).
+Status: A1–A5 **IMPLEMENTED and verified** (M2–M3) in `src/brainsight/models/`; untrained. Numbers marked
+*measured* come from the test suite (`tests/test_models.py`) or `docs/evidence/m3_model_profile.json`.
+None of them is a training result.
 
 ## 1. System pipeline
 
@@ -57,22 +57,33 @@ differences come from the added components.
 | dec4 / dec3 / dec2 / dec1 | B × 256 × 32² / 128 × 64² / 64 × 128² / 32 × 256² |
 | output | B × 1 × 256 × 256 logits |
 
-A1 trainable parameters: **7,763,041** (*measured*, matches the notebook).
-A1 training step on synthetic tensors, RTX 3060, bf16 autocast (*measured*): batch 8 → 64 ms
-(≈125 img/s), peak 0.85–1.54 GiB; batch 32 → peak 3.1–4.3 GiB.
+A1 trainable parameters: **7,763,041** (*measured*, test-enforced, identical to the notebook). Module
+names (`enc1.layers.0`, `up4`, `output`, …) follow the notebook, and every A2–A5 state dict is A1's plus
+only its added components (`gates.*`, `transformer.*`, `classifier.*`; test-enforced). Weights use PyTorch
+default initialization, as in Deliverable 2. Input contract for all five: float (B, 3, 256, 256),
+otherwise `ValueError`.
 
 ## 4. Added components
 
 ### 4.1 Attention gates (A2, A4, A5)
 
-Additive attention gates (Oktay et al., 2018) on the four skip connections: skip feature `x` and gating
-signal `g` from the decoder are projected by 1×1 convs to `F_int` channels, summed, ReLU, 1×1 conv to one
-channel, sigmoid → coefficient map α ∈ [0,1] that multiplies `x` before concatenation.
-Proposed `F_int = C_skip / 2` (128, 64, 32, 16). *Estimated* extra parameters ≈ 0.1 M.
+Additive attention gates (Oktay et al., 2018) on the four skip connections, gating signal from the
+**coarser decoder level** (D-013), one implementation (`AttentionGate`) shared by A2, A4, A5:
 
-Open choice (decide in M2): gating signal taken (a) from the coarser decoder level with `x`
-down-sampled to match, as in Oktay et al., or (b) from the up-sampled decoder feature at the skip's
-resolution (simpler, common). Default proposal: (a), following the original paper.
+```
+x (skip, C × H × W), g (decoder, 2C × H/2 × W/2):   e4 ← bottleneck z, e3 ← d4, e2 ← d3, e1 ← d2
+q = ReLU( Conv2×2,stride2(C→F_int, no bias)(x) + Conv1×1(2C→F_int)(g) )      F_int = C/2 (128,64,32,16)
+α = bilinear_upsample( sigmoid( Conv1×1(F_int→1)(q) ), H × W )           α ∈ [0,1]
+skip' = x · α  → concatenated with the up-sampled decoder feature, as in A1
+```
+
+Extra parameters: **261,604** (*measured*). The ≈ 0.1 M estimate assumed a 1×1 θ_x; the paper's 2×2
+stride-2 θ_x (which sees every skip pixel instead of subsampling) holds 174,080 of them (D-018). No
+output 1×1 conv + BN after gating (present in Oktay's code), so A2 − A1 is the gates only.
+Verified (tests): α ∈ [0,1] at all levels; map sizes 256/128/64/32; a coarse gating spike and the
+matching 2×2 skip block peak on the same pixels (no off-by-one in θ_x or the up-sampling); skip' = x · α.
+`model(x, return_attention=True).attention` returns the four maps (finest first) for visualization;
+otherwise none are kept beyond what autograd needs.
 
 ### 4.2 Transformer bottleneck (A3, A4, A5)
 
@@ -91,30 +102,79 @@ z  → decoder (unchanged)
 
 | Item | Value |
 |---|---|
-| Extra parameters | ≈ **1.383 M** (*measured* for the two encoder layers, 1,054,208, plus projections, position embedding and final norm) |
-| A3 total | ≈ 9.15 M (*estimated*) |
-| A4 total | ≈ 9.25 M (*estimated*) |
-| Extra compute | ≈ 0.4 GMAC per image vs ≈ 12 GMAC for the CNN (≈ +3 %, *estimated*) |
-| Attention memory | 8 heads × 256 × 256 scores per image: negligible |
+| Extra parameters | **1,383,169** (*measured*: encoder layers 1,054,208; projections 262,912; position embedding 65,536; final norm 512; γ 1) |
+| A3 / A4 total | **9,146,210** / **9,407,814** (*measured*) |
+| Step-time cost | A3 +6 % vs A1, A4 +6 % vs A2 (*measured*, §4.5) |
 
-† **Pre-norm** layers train more stably than post-norm on small data. **γ = 0 at start** makes A3/A4
-begin as their CNN counterparts (A1/A2) and lets training decide how much global context to add. Both
-are implementation details of "residual feature fusion", not architecture changes; they are proposals
-until approved (D-008).
+Implementation: `nn.TransformerEncoderLayer(batch_first=True, norm_first=True)` × 2 + final LayerNorm;
+position embedding truncated N(0, 0.02²); γ a scalar parameter (`ModelConfig.gamma_init`, default 0).
+No pretrained weights. † Pre-norm and γ₀ = 0 are APPROVED (D-008).
+
+Verified (tests): tokens are the 256 spatial positions of one sample — perturbing one sample leaves the
+others unchanged (train and eval), perturbing one token changes distant tokens of the same sample; with
+γ = 0, A3/A4 reproduce A1/A2 bit-exactly given the same backbone weights.
+
+**γ₀ = 0 gradient flow** (*measured* on real training batches, AdamW lr 1e-4, bf16, smoke loss, 200
+steps ≈ 1.2 epochs; `gradient_flow` in the evidence file). Step 1: γ gets gradient, the branch gets
+exactly zero — expected, since it is multiplied by γ. From step 2 the branch gets nonzero gradient. For
+A3/A4 the onset is slow: branch gradient RMS is 1e-11–1e-8 in the first 100 steps, at or below AdamW's
+ε = 1e-8, so its relative updates are 4–21 % of the CNN's at step 50 and 29–50 % at step 200
+(|γ| ≈ 3e-3 and growing). A5 is faster (its classification gradient reaches the bottleneck directly).
+Conclusion: delayed onset, not persistent starvation; keep γ₀ = 0. Documented alternative: γ₀ = 0.1 gives
+the branch 20–60 % of the CNN's relative update from step 1 (same trace). Under bf16 autocast very small
+γ · branch values round away in the forward sum, but gradients are unaffected.
 
 ### 4.3 Classification head (A5)
 
 `z` (fused bottleneck, B × 512 × 16 × 16) → global average pool → Linear(512→128) → ReLU →
-Dropout(0.1) → Linear(128→1) → slice logit. *Estimated* ≈ 66 K parameters. Target = 1 if the slice's
+Dropout(0.1) → Linear(128→1) → raw slice logit (B × 1). **65,793** parameters; A5 total **9,473,607**
+(*measured*). Verified (tests): changing the head's weights leaves the segmentation logits bit-identical
+(no gating of the segmentation output); a classification loss alone reaches encoder and Transformer but
+not the decoder. Target = 1 if the slice's
 ground-truth mask has any foreground. Loss `L = L_seg + λ · BCE(cls)`, λ chosen on validation
 (proposed grid {0.1, 0.3, 1.0}).
+
+### 4.4 Model interface (`brainsight.models`)
+
+```python
+from brainsight.models import build_model
+
+model = build_model("A4")  # "A1"…"A5" or code names; random init
+model = build_model("A4", gamma_init=0.1)  # override a ModelConfig field
+out = model(images)  # images: float (B, 3, 256, 256) -> ModelOutput
+out.seg_logits  # (B, 1, 256, 256) raw logits; bf16 under autocast: .float() for the loss
+out.cls_logits  # (B, 1) raw logit on A5, None otherwise
+maps = model(images, return_attention=True).attention  # A2/A4/A5: four α maps, else None
+ckpt = {"config": model.config.to_dict(), "state_dict": model.state_dict()}
+model = build_model(ckpt["config"])
+model.load_state_dict(ckpt["state_dict"])
+```
+
+No sigmoid is applied anywhere in the forward pass. `ModelConfig.from_dict` rejects unknown keys and
+derived fields (`code_name`, component flags) that disagree with the ID.
+
+### 4.5 Comparison (*measured*, reusable in the final notebook)
+
+| ID | Architecture | Gates | Transformer | Cls head | Parameters | Δ vs A1 | Train step (ms) | img/s | Peak GiB |
+|---|---|:-:|:-:|:-:|--:|--:|--:|--:|--:|
+| A1 | Standard U-Net | – | – | – | 7,763,041 | – | 124.4 | 129 | 1.59 |
+| A2 | Attention U-Net | ✓ | – | – | 8,024,645 | +3.4 % | 136.4 | 117 | 1.61 |
+| A3 | U-Net + Transformer bottleneck | – | ✓ | – | 9,146,210 | +17.8 % | 132.4 | 121 | 1.71 |
+| A4 | Hybrid Transformer Attention U-Net | ✓ | ✓ | – | 9,407,814 | +21.2 % | 144.7 | 111 | 1.73 |
+| A5 | BrainSight Multi-task Hybrid | ✓ | ✓ | ✓ | 9,473,607 | +22.0 % | 145.2 | 110 | 1.73 |
+
+RTX 3060 12 GB, torch 2.14.1+cu130, bf16 autocast, AdamW, deterministic cuDNN, batch 16; mean of 40 steps
+after 10 warm-up steps, fed by the real M1 train loader (2 workers). Synthetic-tensor steps are within
+1 % of these, so data loading is not a bottleneck. Peak = `max_memory_allocated` (reserved ≤ 2.06 GiB).
+Eval forward, batch 16: 36–41 ms. Source: `docs/evidence/m3_model_profile.json`
+(`uv run python scripts/profile_models.py --trace-gamma 0.0 0.1`).
 
 ## 5. Independent assessment
 
 1. **Correctness:** the specification is consistent: 16 × 16 = 256 tokens, 256 dim / 8 heads = 32 per
    head, residual fusion restores 512 channels for the unchanged decoder.
-2. **Feasibility:** easily fits 12 GB. The Transformer adds ~3 % compute; the full-resolution CNN layers
-   dominate time and memory.
+2. **Feasibility (*measured*):** every model uses < 2.1 GiB at batch 16. Gates add ≈ 10 % step time,
+   the Transformer ≈ 6 %; the full-resolution CNN layers dominate time and memory.
 3. **Expected benefit is uncertain.** After four poolings the CNN bottleneck already has a large receptive
    field, and the data are small (77 training patients, 922 positive training slices). The Transformer may
    bring little; A3 vs A1 and A4 vs A2 must be reported honestly, including null results.
@@ -137,12 +197,14 @@ ground-truth mask has any foreground. Loss `L = L_seg + λ · BCE(cls)`, λ chos
 src/brainsight/
 ├── reproducibility.py     seeds, worker seeding                      (M0, exists)
 ├── data/                  acquisition, pairing, dedup, splits, transforms, Dataset (M1)
-├── models/                blocks, A1–A5, attention gate, transformer bottleneck  (M2–M3)
+├── models/                blocks.py (DoubleConv, AttentionGate, TransformerBottleneck,
+│                          ClassificationHead), network.py (ModelConfig, BrainSightUNet,
+│                          build_model)                                    (M2–M3, exists)
 ├── training/              losses, train loop, checkpoints, config loading        (M4)
 ├── evaluation/            metrics, distances, statistics                         (M5)
 ├── quantification/        mask geometry                                          (M6)
 └── reporting/             findings schema, template and LLM reports              (M7)
-scripts/   command-line entry points (check_env.py exists)
+scripts/   command-line entry points (check_env, prepare_data, inspect_pipeline, profile_models)
 configs/   experiment configs (M4) and frozen splits (exists)
 app/       Streamlit application (M8)
 notebooks/ final notebook importing brainsight (M9)

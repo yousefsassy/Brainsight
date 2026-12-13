@@ -4,29 +4,48 @@
 
 | | |
 |---|---|
-| Milestone | **M1 complete — awaiting review.** Do not start M2 without explicit authorization. |
+| Milestone | **M2 + M3 complete — awaiting review.** M0–M1 accepted. Do not start M4 without explicit authorization (Prompt #002C). |
 | Last update | 2026-12-13 |
-| Code | `brainsight.data` (pipeline), `brainsight.reproducibility`, `scripts/prepare_data.py`, `scripts/inspect_pipeline.py`, `scripts/check_env.py`; 22 tests (all pass) |
-| Data | Verified local dataset v2 (fingerprint matches manifest), cache `data/cache/lgg_v2_slices.npz`. Evidence: `docs/evidence/m1_*.json` |
-| Models / results | None yet. No training has been run in this repository. |
-| Pending team decisions | D-015 (z-score normalization default), D-017 (loader defaults), plus D-003, D-004, D-006, D-008 |
-| Next step | M2: implement A1/A2 on top of `brainsight.data` (see handoff below) |
+| Code | `brainsight.data` (M1), `brainsight.models` (A1–A5, factory), `brainsight.reproducibility`; scripts `prepare_data`, `inspect_pipeline`, `profile_models`, `check_env`; 58 tests (all pass, incl. CUDA/bf16 and real-data) |
+| Data | Verified dataset v2, cache `data/cache/lgg_v2_slices.npz`. Evidence: `docs/evidence/m1_*.json` |
+| Models / results | A1–A5 implemented and verified, untrained. Parameters, GPU time/memory and γ gradient trace: `docs/evidence/m3_model_profile.json`, summary in ARCHITECTURE.md §4.5. No training results exist. |
+| Pending team decisions | Review D-018 (gate details), D-019 (model interface); D-004; D-011 and D-015 pilots in M4 |
+| Next step | M4: training infrastructure, then launch experiments (handoff below) |
 
-## M2 handoff (data pipeline usage)
+## M4 handoff
 
 ```python
+import torch
+import torch.nn.functional as F
+
 from brainsight.data import PreprocessConfig, build_datasets, build_loaders
+from brainsight.models import build_model
 from brainsight.reproducibility import seed_everything
-seed_everything(42)
-datasets = build_datasets(PreprocessConfig())          # loads/creates the verified RAM cache (~1 s)
-loaders = build_loaders(datasets, batch_size=16, num_workers=2, seed=42)
-batch = next(iter(loaders["train"]))  # image (B,3,256,256) f32, mask (B,1,256,256) {0,1},
-                                      # label (B,1), patient_id list[str], slice_index (B,)
+
+seed_everything(42)  # deterministic cuDNN (default)
+loaders = build_loaders(build_datasets(PreprocessConfig()), batch_size=16, num_workers=2, seed=42)
+model = build_model("A4").cuda()  # "A1".."A5"; random init
+opt = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=0.01)
+for batch in loaders["train"]:
+    x, mask, label = (batch[k].cuda(non_blocking=True) for k in ("image", "mask", "label"))
+    with torch.autocast("cuda", dtype=torch.bfloat16):
+        out = model(x)
+    # Raw logits, loss in float32. M4 adds Dice (D-011); A5 adds λ·BCE(out.cls_logits.float(), label).
+    loss = F.binary_cross_entropy_with_logits(out.seg_logits.float(), mask)
+    loss.backward()
+    opt.step()
+    opt.zero_grad(set_to_none=True)
+ckpt = {"config": model.config.to_dict(), "state_dict": model.state_dict()}
+# reload: build_model(ckpt["config"])
 ```
-Fresh machine: `uv run python scripts/prepare_data.py` (anonymous download, ~1 min verify + cache).
-Scripts that use `num_workers > 0` on Windows must run under `if __name__ == "__main__":`.
-Patient-level metrics: group by `patient_id`; never feed identifiers to the model. Test loader: final
-evaluation only.
+- Measured (RTX 3060, batch 16, bf16): 21–25 s per training epoch, ≤ 1.73 GiB; full scope 15 runs
+  ≈ 4.3–10.7 GPU h (*estimated*, EXPERIMENTAL_PROTOCOL.md §8). Batch 16 / 2 workers stays (D-017).
+- Log `model.transformer.gamma` per epoch for A3–A5 (D-008 note). Attention maps only via
+  `model(x, return_attention=True)` under `torch.no_grad()` for figures.
+- Still to build in M4: losses (D-011 pilot), patient macro-Dice on validation (D-006), schedule,
+  early stopping (patience 15), run directories, checkpoints, resume, timing/memory logging, D-015 pilot.
+- Windows: scripts with `num_workers > 0` must run under `if __name__ == "__main__":`. Test loader:
+  final evaluation only.
 
 ## Reading order for a new session
 

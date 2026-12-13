@@ -3,6 +3,26 @@
 Newest first. One entry per working session: what changed, evidence, open items. Results are never
 written here before they exist in saved run outputs.
 
+## 2026-12-13 — M2 + M3 models A1–A5 (Claude Code)
+
+**Done**
+- M1 review recorded: D-006, D-016 approved; D-015 provisionally approved (validation-only pilot in M4);
+  D-017 approved as starting settings; D-008 approved subject to gradient check (now verified); D-013.
+- `brainsight.models`: one configurable `BrainSightUNet` (notebook backbone and module names) with
+  coarser-level additive attention gates, pre-norm Transformer bottleneck with γ-gated residual fusion,
+  and the A5 slice head; `build_model`, `ModelConfig` (JSON round trip), `ModelOutput` contract.
+- Parameters (measured, test-enforced): A1 7,763,041 (= notebook), A2 8,024,645, A3 9,146,210,
+  A4 9,407,814, A5 9,473,607. Gates 261,604 vs ≈ 0.1 M estimated (2×2 θ_x; D-018).
+- 36 new tests: shapes, counts, component isolation, gradients, γ = 0 ≡ A1/A2, token-vs-batch attention,
+  gate range and alignment, head isolation, checkpoints, determinism, CUDA/bf16, real training batch.
+- GPU profile (`scripts/profile_models.py`, batch 16, bf16): 124–145 ms/step, 110–129 img/s,
+  ≤ 1.73 GiB; real loader within 1 % of synthetic. γ₀ = 0 trace on real batches: delayed onset
+  (~1 epoch), no persistent starvation; γ₀ = 0.1 recorded as fallback.
+- Pushed directly to `main` as instructed in Prompt #002B (D-012 had proposed PRs).
+
+**Open**
+- Team: review D-018, D-019. M4 needs authorization (Prompt #002C).
+
 ## 2026-12-13 — M1 data pipeline (Claude Code)
 
 **Done**

@@ -30,7 +30,7 @@ computed on validation or test may feed preprocessing, normalization or size-str
 | Cost and reliability? | §5.7–5.8 |
 
 Without A3 the 2 × 2 design is incomplete and the interaction cannot be estimated. A3 shares all code
-with A4, so its marginal cost is GPU time only (≈ 1 h per seed, §8).
+with A4, so its marginal cost is GPU time only (≈ 17–42 min per seed, §8).
 
 ## 3. Controlled training configuration (PROPOSED)
 
@@ -44,7 +44,7 @@ budget, early-stopping rule, batch size, precision, seeds, selection rule.
 | Loss | 0.5 · BCEWithLogits + 0.5 · soft Dice | Dice formulation open: per-slice (D2) vs batch-level (W-04); decide with a short A1 validation pilot in M4 |
 | Schedule | ReduceLROnPlateau on validation patient Dice, factor 0.5, patience 5 | |
 | Epochs | max 100, early stopping patience 15 on validation patient Dice | |
-| Batch size | 16 (pilot may keep 8) | measured: fits easily on 12 GB |
+| Batch size | 16 | measured (M3): A1–A5 peak ≤ 1.73 GiB allocated, loader keeps up |
 | Precision | bf16 autocast on RTX 3060 (native); fp16 + GradScaler on T4 | |
 | Determinism | cuDNN deterministic on | measured cost 1–3 % |
 | Seeds | 42, 43, 44 for every architecture in scope | report mean ± SD |
@@ -138,17 +138,18 @@ fixed, documented in DECISIONS.md, and **all** compared models are re-evaluated 
 
 ## 8. Compute budget (ESTIMATED, assumptions explicit)
 
-Basis: A1 training step measured on synthetic tensors (RTX 3060, bf16): ≈ 21 s of GPU compute per
-2,714-image epoch. Assumptions: input pipeline cached in RAM so the GPU is the bottleneck; validation adds
-≈ 2–3 s; A3/A4/A5 cost 1.1–1.5 × A1 (attention gates at full resolution); early stopping ends runs at
-40–100 epochs.
+Basis (*measured* in M3, ARCHITECTURE.md §4.5): end-to-end training at batch 16 with the real loader runs
+110–129 img/s, i.e. 21.1 s (A1), 23.1 s (A2), 22.5 s (A3), 24.6 s (A4/A5) per 2,714-slice epoch.
+Assumptions (*estimated*): validation (643 slices, ≈ 1.6 s of forward passes plus preprocessing and
+metrics) adds ≈ 2.5 s per epoch; early stopping ends runs at 40–100 epochs; runs are sequential.
 
 | Item | Estimate |
 |---|---|
-| A1 run | 0.3–1.0 h |
-| A2–A5 run | 0.4–1.5 h |
-| Minimum scope (A1, A2, A4 × 3 seeds = 9 runs) | ≈ 3–12 GPU h |
-| Full scope (A1–A5 × 3 seeds = 15 runs) + A5 λ pilot (3 runs, 1 seed) | ≈ 7–25 GPU h |
+| A1 run | 16–39 min |
+| A4 / A5 run | 18–45 min |
+| Minimum scope (A1, A2, A4 × 3 seeds = 9 runs) | ≈ 2.5–6.4 GPU h |
+| Full scope (A1–A5 × 3 seeds = 15 runs) | ≈ 4.3–10.7 GPU h |
+| Pilots (≈ 4 A1 runs for D-011/D-015; A5 λ grid, 3 runs) | ≈ + 2–5 GPU h |
 
 Local training is feasible (overnight batches). Colab T4 is a fallback, roughly 2–3 × slower
 (assumption, not measured), with session limits.

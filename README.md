@@ -8,8 +8,8 @@ Asma Turki, Youssef Sassi, Nour Guidara, Emna Smaali.
 
 ## Status
 
-Milestone **M0 (foundation)** complete, awaiting review. No models have been trained in this repository
-yet. The current state is always in [docs/INDEX.md](docs/INDEX.md).
+Milestones M0–M1 accepted; **M2–M3 (A1–A5 models)** implemented and verified, awaiting review. No model
+has been trained in this repository yet. The current state is always in [docs/INDEX.md](docs/INDEX.md).
 
 ## What it will do
 
@@ -49,7 +49,7 @@ and are never committed.
 configs/splits/   frozen patient partition (byte-identical to Deliverable 2, hash-tested)
 docs/             project knowledge base (start at docs/INDEX.md)
 references/       original Deliverable 2 notebook (unmodified); private materials are git-ignored
-scripts/          command-line tools (check_env.py)
+scripts/          command-line tools (environment, data preparation, model profiling)
 src/brainsight/   Python package shared by scripts, notebook and app
 tests/            pytest suite
 data/, checkpoints/   local only (git-ignored)

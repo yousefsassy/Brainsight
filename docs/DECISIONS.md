@@ -9,20 +9,22 @@ pending unless also APPROVED), **PROPOSED** (awaiting review), **OPEN** (needs i
 | D-001 | Keep the Deliverable 2 patient partition; freeze it as `configs/splits/lgg_patient_split_v1.json` (byte-identical, hash-tested) | APPROVED + IMPLEMENTED | M0 |
 | D-002 | Environment: uv, Python 3.12 (supported 3.11–3.13), torch 2.14.1+cu130 locked; loose bounds in `pyproject.toml` for Colab | IMPLEMENTED | M0 |
 | D-003 | Course spec screenshots, feedback table and meeting notes stay in git-ignored `references/private/`; content transcribed in REQUIREMENTS.md | IMPLEMENTED, needs team confirmation | M0 |
-| D-004 | Architecture IDs A1–A5 (milestones stay M0–M9); code names in ARCHITECTURE.md §2 | PROPOSED | M0 |
+| D-004 | Architecture IDs A1–A5 (milestones stay M0–M9); code names in ARCHITECTURE.md §2 | PROPOSED + IMPLEMENTED (model factory) | M0 |
 | D-005 | No empty placeholder packages; subpackages are created by the milestone that implements them | IMPLEMENTED | M0 |
-| D-006 | Primary selection/reporting metric: validation/test **patient macro-Dice** at threshold 0.5 (D2 selected on global Dice) | PROPOSED | M4 |
+| D-006 | Primary selection/reporting metric: validation/test **patient macro-Dice** at threshold 0.5 (D2 selected on global Dice) | APPROVED | M4 |
 | D-007 | Experiment configs as TOML read with the standard-library `tomllib`; resolved configs saved as JSON | PROPOSED | M4 |
-| D-008 | Transformer bottleneck details: pre-norm layers, residual fusion with learnable γ initialized to 0 | PROPOSED | M3 |
+| D-008 | Transformer bottleneck details: pre-norm layers, residual fusion with learnable γ initialized to 0 | APPROVED + IMPLEMENTED; gradient flow verified (M3) | M3 |
 | D-009 | Original notebook stored unmodified in `references/deliverable2/` (SHA-256 recorded) | IMPLEMENTED | M0 |
 | D-010 | Cache the cleaned dataset as one uint8 `.npz` (1.03 GB) loaded into RAM as torch tensors (shared, not copied, with spawned workers); augmentation with `affine_grid`/`grid_sample` (same operations as D2's PIL, slightly different interpolation numerics) | IMPLEMENTED | M1 |
 | D-011 | Dice-loss formulation (per-slice with smoothing, as D2, vs batch-level) decided by a short A1 validation pilot | OPEN | M4 |
 | D-012 | First commit pushed directly to `main` because the remote was empty (no base branch for a PR); later milestones use branches + PRs unless the team prefers otherwise | IMPLEMENTED | M0 |
-| D-013 | Attention-gate gating signal from the coarser decoder level (Oktay et al.) | PROPOSED | M2 |
+| D-013 | Attention-gate gating signal from the coarser decoder level (Oktay et al.) | APPROVED + IMPLEMENTED | M2 |
 | D-014 | 3 seeds (42, 43, 44) per architecture in scope | PROPOSED | M5 |
-| D-015 | Default input normalization `slice_zscore` (per-slice, per-channel, stats from own nonzero pixels) instead of D2's fixed /255; `unit` kept as an option. Interprets professor note N-06 | PROPOSED | M1 |
-| D-016 | Preprocessing figure and any dataset-derived images stay local (`data/cache/`), not in the public repo; only aggregate statistics are committed | IMPLEMENTED | M1 |
-| D-017 | Loader defaults for the RTX 3060 / Windows: batch 16, `num_workers=2` for train (persistent), 0 for validation/test | PROPOSED | M1 |
+| D-015 | Default input normalization `slice_zscore` (per-slice, per-channel, stats from own nonzero pixels) instead of D2's fixed /255; `unit` kept as an option. Interprets professor note N-06 | PROVISIONALLY APPROVED; short validation-only pilot vs `unit` in M4 (never test) | M1 |
+| D-016 | Preprocessing figure and any dataset-derived images stay local (`data/cache/`), not in the public repo; only aggregate statistics are committed | APPROVED + IMPLEMENTED | M1 |
+| D-017 | Loader defaults for the RTX 3060 / Windows: batch 16, `num_workers=2` for train (persistent), 0 for validation/test | APPROVED as starting settings; confirmed by M3 GPU measurement | M1 |
+| D-018 | Attention-gate details: θ_x = 2×2 stride-2 conv (paper's implementation) instead of 1×1 + subsampling; F_int = C/2; bilinear up-sampling of α; no BN and no output 1×1 conv + BN inside the gate | IMPLEMENTED, needs review | M2 |
+| D-019 | One configurable `BrainSightUNet` for A1–A5 built by `build_model`; output `ModelOutput(seg_logits, cls_logits, attention)` with raw logits; fixed 3 × 256 × 256 input for all five; notebook module names kept | IMPLEMENTED, needs review | M2 |
 
 ## Rationale notes
 
@@ -43,6 +45,13 @@ global (pixel-pooled) Dice, which favours patients with large abnormalities.
 **D-008.** Both are standard stabilizers for small-data Transformers. γ = 0 makes A3/A4 start as A1/A2,
 so any change is learned, not imposed by initialization. Neither changes the approved architecture.
 
+**D-008 verification (M3).** Measured on real training batches (ARCHITECTURE.md §4.2): with γ₀ = 0 the
+branch's gradient is exactly zero at step 1 (by construction), nonzero from step 2, and its relative AdamW
+updates reach 29–50 % of the CNN's by step 200 (≈ 1.2 epochs) for A3/A4: a delayed onset, not persistent
+starvation, so γ₀ = 0 stays. γ₀ = 0.1 (`build_model(..., gamma_init=0.1)`) is the measured fallback
+(branch active from step 1); switching needs a decision record. M4 must log γ per epoch so a run that
+ends with |γ| ≈ 0 is reported as "Transformer branch unused", not hidden.
+
 **D-011.** See NOTEBOOK_AUDIT.md W-04: per-slice Dice with smoothing 1 strongly penalizes any predicted
 mass on empty slices (65 % of slices), which may cause under-segmentation. This is a hypothesis.
 
@@ -60,6 +69,18 @@ but keeping images out of the repository avoids mixing licenses with the code. R
 with 2 workers vs 418 in-process, ~10 s one-time worker startup, ~0.35 GiB RAM per worker. The M0
 synthetic A1 step ran ≈ 125 img/s, so 2 workers keep the GPU fed with headroom; 4 workers (912/s)
 only matter if a model trains faster than ~400 img/s. Eval preprocessing runs ~2,100 samples/s in-process.
+
+**D-017 (M3).** At batch 16 all five models peak at ≤ 1.73 GiB allocated (≤ 2.06 GiB reserved) on the
+12 GB card, and real-loader steps are within 1 % of synthetic ones, so 2 workers keep the GPU fed.
+Larger batches are possible but would change the optimization (fewer steps per epoch), so 16 stays.
+
+**D-018.** The ≈ 0.1 M estimate for the gates assumed a 1×1 θ_x; the paper's strided 2×2 θ_x makes the
+gates 261,604 parameters (+3.4 % over A1) and lets the gate see every skip pixel rather than one in four.
+Omitting the output transform keeps A2 − A1 equal to the gates themselves.
+
+**D-019.** A single class with flags guarantees that A1–A5 differ only in the intended components
+(test-enforced through state-dict keys). The 256 × 256 input is fixed by the position embedding; applying
+it to A1/A2 too keeps one input contract for training, evaluation and the app.
 
 ## Disagreements with the brief (for review)
 

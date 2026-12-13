@@ -6,9 +6,9 @@ the previous one is accepted and explicitly authorized.
 | Milestone | Scope | Status | Acceptance evidence |
 |---|---|---|---|
 | **M0** Foundation | Environment, audit, repo, docs, smoke tests | **Accepted** | This repository at the M0 commit; tests pass |
-| M1 Data pipeline | Acquisition (pinned v2), pairing, dedup, structural checks, frozen-split loading, preprocessing, augmentation, Dataset/DataLoaders, RAM cache; re-verify all D2 statistics; investigate missed patients, channel replacement, TIFF spacing tags, license; resolve N-06 | **Done — awaiting review** | Recomputed counts and fingerprint `915dfeba…` match D2; tests for pairing, split, transforms, geometry, loader reproducibility |
-| M2 Baselines | A1 and A2 as tested modules; shape/param tests | Not started | A1 params = 7,763,041; forward/backward tests |
-| M3 Advanced models | Transformer bottleneck, A3, A4, A5 | Not started | Shape, param, γ = 0 equivalence and gradient tests |
+| **M1** Data pipeline | Acquisition (pinned v2), pairing, dedup, structural checks, frozen-split loading, preprocessing, augmentation, Dataset/DataLoaders, RAM cache; re-verify all D2 statistics; investigate missed patients, channel replacement, TIFF spacing tags, license; resolve N-06 | **Accepted** | Recomputed counts and fingerprint `915dfeba…` match D2; tests for pairing, split, transforms, geometry, loader reproducibility |
+| M2 Baselines | A1 and A2 as tested modules; shape/param tests | **Done — awaiting review** | A1 params = 7,763,041 (test); shape, gradient, gate-alignment, checkpoint, CUDA/bf16 tests |
+| M3 Advanced models | Transformer bottleneck, A3, A4, A5 | **Done — awaiting review** | Shape, param, γ = 0 equivalence, batch-independence and gradient tests; real-data gradient trace and GPU profile (`docs/evidence/m3_model_profile.json`) |
 | M4 Training infrastructure | Config files, train loop, losses (D-011 pilot), schedule, early stopping, checkpoints, run directories, timing/memory logging | Not started | Short smoke training run on real data; resume/reload test |
 | M5 Experiments | Train in-scope models × 3 seeds; evaluate; single test evaluation; statistics; figures | Not started | Results tables reproducible from saved runs |
 | M6 Quantification & reliability | Mask geometry, quantification metrics, calibration, disagreement, optional MC dropout | Not started | Unit tests on synthetic masks; evaluation tables |
