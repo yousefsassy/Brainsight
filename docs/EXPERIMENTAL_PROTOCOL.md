@@ -172,3 +172,26 @@ current run once exceeded.
 
 Local training is feasible (overnight batches). Colab T4 is a fallback, roughly 2–3 × slower
 (assumption, not measured), with session limits.
+
+## 9. Final test evaluation (FROZEN before test inference, D-036)
+
+Machine-readable values (checkpoint hashes, per-run secondary thresholds, strata edges, environment) are in
+`configs/eval/m5_test_protocol.json`, written by `python -m brainsight.evaluation freeze` from validation and
+training data only and committed before `python -m brainsight.evaluation test` runs. The `test` command
+refuses a dirty working tree, a checkpoint whose SHA-256 differs from the protocol, or existing test output.
+
+| Item | Rule |
+|---|---|
+| Models | the 15 M5 `best.pt` (validation-selected, D-006); no change of checkpoint, threshold or setting after test |
+| Inference | CUDA, training validation pass: checkpoint preprocessing, batch 16, manifest order, bf16 autocast, `sigmoid > t` in float32; `freeze` stops unless every recomputed validation patient Dice equals the logged one |
+| Primary | patient macro Dice at 0.5 |
+| Secondary threshold | per run, max validation patient Dice on 0.05–0.95 (step 0.05), ties → closest to 0.5, then lower; overlap metrics only; separate tables |
+| Boundary | 4-neighbour boundary pixels; HD95 = max(P95(A→B), P95(B→A)); ASSD = mean of pooled distances both ways; px; §5.2 aggregation; `missed`, `false_positive_on_empty`, `both_empty` slice counts always reported |
+| Size strata | 33rd/67th percentiles of training positive-slice areas (edges in the protocol file) |
+| Classification | label = any annotated pixel; mask score = max pixel probability (> 0.5 ⇔ area > 0); A5 head at 0.5; AUROC (ranks), AUPRC (step-wise AP), Brier and ECE (15 equal-width bins, A5 head only), head/mask disagreement |
+| Quantification | §5.6; Bland–Altman on slices with annotated or predicted foreground; Pearson r on annotated slices |
+| Statistics | per architecture, patient Dice averaged over the three seeds (n = 16 test patients); planned contrasts A2−A1, A3−A1, A4−A2, A4−A3, A5−A4 and (A4−A3)−(A2−A1); mean difference, 95 % percentile bootstrap CI (10,000 draws, seed 20261213), exact two-sided Wilcoxon signed-rank, Holm over the six; seed mean ± sample SD for every metric |
+| Subgroups | channel availability from `m1_dataset_audit.json` (complete / post-contrast missing / FLAIR-only): descriptive only |
+| Examples | deployment default (A2 s43, D-033) test slices at 0.5: 90th/50th/10th-percentile and worst positive slice by Dice, largest false positive on an empty slice, median FLAIR-only positive slice; each architecture shown with its best-validation seed |
+| Probes | validation/training only: Transformer ‖γ·proj_out(t)‖/‖c‖ and γ = 0 ablation; attention α inside vs outside the annotation; A5 cosine(∇L_seg, ∇λL_cls) on the shared encoder; batch-1 latency (median of 100 after 10 warm-ups) |
+| Artifacts | committed: protocol, `docs/evidence/m5_test_provenance.json`, `m5_probes.json`, `m5_final_evaluation.json` (aggregates, no identifiers), aggregate figures in `docs/figures/m5/`; git-ignored `data/evaluation/m5/`: per-slice records, per-patient tables, packed predicted masks, image figures |

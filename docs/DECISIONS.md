@@ -41,6 +41,7 @@ pending unless also APPROVED), **PROPOSED** (awaiting review), **OPEN** (needs i
 | D-033 | App default model: **A2** (Attention U-Net), checkpoint = its seed with the highest validation patient Dice (s43, 0.8512). A3 has the highest mean validation patient Dice (0.8479 vs 0.8477, difference 0.0002, far below one SD), but A2 has fewer parameters (8.02 M vs 9.15 M), higher mean global Dice (0.8701 vs 0.8675) and a lower empty-slice false-positive rate (0.0244 vs 0.0446). A practical trade-off, **not** evidence that A2 is better; all five architectures stay selectable, Compare preselects every architecture's best validation seed, and the Results page states the negative A5 result and the small Transformer effect with computed differences | IMPLEMENTED (Prompt #003D, team instruction) | M8 |
 | D-034 | Teammate distribution: `scripts/export_models.py export` writes an inference-only bundle to git-ignored `checkpoints/m5/` (per run `best.pt` — weights, preprocessing and provenance, no optimizer state — plus `config.json`, `summary.json`, `metrics.jsonl` without per-patient Dice) and `MANIFEST.json` with the SHA-256 and size of every file; default one best-validation seed per architecture (5 runs, 167.8 MiB), `--all-seeds` for all 15. `verify` re-hashes the bundle; the app refuses a `best.pt` whose hash differs from the manifest; `scripts/start_app.bat` uses `runs\` if present, otherwise the bundle (verified first). Bundles are shared by the team privately; nothing is published or committed | IMPLEMENTED | M8 |
 | D-035 | LLM validator, field attribution (small, structured): a number written with px² must equal an `area_px` value (whole mask or a component) or a number from a warning, and "N regions/components" must equal `n_components` (or a warning count). Count words that appear verbatim in findings strings (e.g. "all three channels are identical") are now grounded: a real qwen3:8b narrative was rejected for repeating that warning. Remaining limitation: other numbers (probabilities, coordinates, lengths) are still checked only for existence, and wording such as "detected with probability 0.99" for the maximum pixel probability is not caught | IMPLEMENTED (Prompt #003D) | M7 / M8 |
+| D-036 | Final test evaluation protocol frozen before test inference (`configs/eval/m5_test_protocol.json`, EXPERIMENTAL_PROTOCOL §9): all 15 validation-selected `best.pt` with SHA-256; evaluation on CUDA with the training validation pass (bf16 autocast, batch 16, manifest order), which must reproduce each logged validation patient Dice exactly; primary threshold 0.5; per-run secondary threshold from validation only (grid 0.05–0.95, ties → closest to 0.5), reported separately; training-derived size strata; HD95 = max of directed 95th percentiles, ASSD = pooled mean (4-neighbour boundaries, px), missed and FP-on-empty slices counted; mask-derived presence score = max pixel probability; six planned contrasts on seed-averaged patient Dice with 10,000-draw bootstrap CI, exact Wilcoxon and **Holm adjustment (added; §5.3 named no multiplicity rule)**; channel groups from the M1 audit; qualitative examples by a fixed rank rule; deployment default stays A2 s43 (D-033) whatever the test ranking | IMPLEMENTED (Prompt #004) | M5 |
 
 ## Rationale notes
 
@@ -128,6 +129,18 @@ verified running in the interactive session with CUDA. Moving the non-finite che
 host sync cut A1's steady-state epoch from 29.7 s to 23.0 s (measured, `docs/evidence/m4_smoke.json`).
 Resume is exact with `num_workers=0` (test); with persistent workers the post-resume augmentation and
 shuffle streams differ (same distribution). Runs record the commit at start and at every resume.
+
+**D-036.** Additions to §5 made before any test prediction existed, stated here as required: (1) Holm
+adjustment over the six planned contrasts (the protocol named the Wilcoxon test but no family-wise rule;
+with six contrasts on 16 patients, unadjusted p-values would overstate evidence); (2) exact Wilcoxon by
+enumeration in NumPy (SciPy is not a dependency; tested against known exact values); (3) GPU bf16
+evaluation, because that is the pass that selected the checkpoints (CPU fp32 differs in the 4th–5th decimal,
+`m6_m7_integration.json`); (4) the max pixel probability as the threshold-free mask score, since thresholding
+it at 0.5 is exactly "predicted area > 0"; (5) calibration (Brier, ECE) only for the A5 head: the max pixel
+probability is a ranking score, not a calibrated slice probability. Committed artifacts hold aggregates only;
+per-slice records, per-patient tables (identifiers), predicted masks and image figures stay in git-ignored
+`data/evaluation/m5/` (D-016). Mechanistic probes (Transformer contribution and γ = 0 ablation, attention
+localization, A5 gradient conflict) use validation or training slices only, never test.
 
 ## Disagreements with the brief (for review)
 
