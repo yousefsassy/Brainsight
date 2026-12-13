@@ -4,13 +4,13 @@
 
 | | |
 |---|---|
-| Milestone | **M8 app runtime-verified in a browser and redesigned** on branch `app-development` (Prompt #003D, D-033–D-035); awaiting the team's screenshot review. M5 complete (15/15), M6 + M7 runtime-verified (#003C). M0–M4 accepted. Test evaluation needs separate authorization. |
-| Last update | 2026-12-13 (M8 runtime verification session, #003D) |
-| Code | `brainsight.data`, `.models` (A1–A5), `.training`, `.inference`, `.quantification`, `.reporting`, `.experiments` (torch-free run reader), `.examples` (validation slices), `.reproducibility`; `app/` (Streamlit, default model A2: D-033); `scripts/export_models.py` + `scripts/start_app.bat` (bundle, D-034); 142 tests pass with `uv run --group app pytest` |
+| Milestone | **M5 final test evaluation done** (Prompt #004, D-036–D-038) on branch `app-development`: protocol frozen and committed (`e27cfde`) before the single test inference; 15/15 checkpoints hash-verified. M8 app runtime-verified (#003D), screenshot review pending. M0–M4 accepted. Final notebook not started. |
+| Last update | 2026-12-13 (M5 final evaluation session, #004) |
+| Code | `brainsight.data`, `.models` (A1–A5), `.training`, `.inference`, `.quantification`, `.reporting`, `.evaluation` (final metrics, statistics, frozen-protocol CLI), `.experiments`, `.examples`, `.reproducibility`; `app/` (Streamlit, default A2: D-033); `scripts/m5_figures.py`; `scripts/export_models.py` + `scripts/start_app.bat`; 160 tests pass with `uv run --group app pytest` |
 | Data | Verified dataset v2, cache `data/cache/lgg_v2_slices.npz`. Evidence: `docs/evidence/m1_*.json` |
-| Models / results | 15 M5 runs in `runs/` (git-ignored). Validation-only comparison: `docs/evidence/m5_validation_comparison.json` (`scripts/compare_m5.py`); checkpoint reload: `m5_checkpoint_reload.json`; M6/M7: `m6_m7_integration*.json`, `m7_llm_reports.json`. Ranking by mean validation patient Dice A3 0.8479 ≈ A2 0.8477 > A4 0.8443 > A1 0.8398 > A5 0.8182 (D-032; differences A2–A4 within one SD). No test-set numbers exist. M8 app evidence: `m8_app_verification.json`; screenshots (patient-derived) in git-ignored `data/screenshots/m8/`. |
-| Pending team decisions | Review D-020/D-021 (M4), D-022–D-026, D-030–D-035; D-004; M8 screenshot review; authorization for the single test evaluation |
-| Next step | Team reviews the M8 screenshots; on acceptance merge `app-development` into `main`. Then, only with authorization: the single test evaluation of the frozen configurations and the final notebook |
+| Models / results | 15 M5 runs in `runs/` (git-ignored). **Test (once, frozen protocol):** `docs/evidence/m5_final_evaluation.json` (validation and test aggregates, contrasts, probes; no identifiers), `m5_test_provenance.json` (commit, time, hashes), `m5_probes.json`; protocol `configs/eval/m5_test_protocol.json`; figures `docs/figures/m5/` (14). Test patient Dice mean ± SD: A1 0.8650 ± 0.0198, A2 0.8588 ± 0.0105, A3 0.8434 ± 0.0076, A4 0.8373 ± 0.0132, A5 0.8082 ± 0.0312; only A5 − A4 survives Holm (−0.029, p_Holm 0.010). Validation ranking differed (A3 ≈ A2 > A4 > A1 > A5). Private (git-ignored) `data/evaluation/m5/`: per-slice records, per-patient tables, packed masks, image figures. Earlier: `m5_validation_comparison.json`, `m5_checkpoint_reload.json`, M6/M7/M8 evidence. |
+| Pending team decisions | Review D-020/D-021, D-022–D-026, D-030–D-038; D-004; M8 screenshot review; acceptance of the M5 final evaluation; authorization for the final notebook |
+| Next step | Team reviews the final evaluation (DEVLOG 2026-12-13 #004, figures) and the M8 screenshots. Then, with authorization: the final notebook from the saved artifacts (no retraining, no test re-run); merge `app-development` into `main` after acceptance. |
 
 **Memory rule:** this PC has no page file (commit limit = RAM). Run one heavyweight process at a time
 (training, pytest, inference, Ollama). Check free commit: `(Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory/1MB` (GB).
@@ -85,8 +85,23 @@ save_report(report, findings, out_dir)  # report.md + findings.json (patient-der
 `uv sync --group app` then `uv run --group app streamlit run app/streamlit_app.py`. Code:
 `app/streamlit_app.py` (navigation, sidebar status), `app/views/*.py` (five pages), `app/services.py` (all caching, checkpoint
 loading, LLM provider), `app/ui.py` + `app/theme.css` (components, palette). Shared logic stays in
-`src/brainsight/` (`experiments`, `examples`, `quantification.agreement_overlay`). Not launched or tested
-yet: the app was written while M5 trained (no Streamlit installed, no PyTorch import allowed).
+`src/brainsight/` (`experiments`, `examples`, `quantification.agreement_overlay`). Runtime-verified in a
+browser on real checkpoints (#003D, `docs/evidence/m8_app_verification.json`); the Results page shows the
+final test evaluation separately from validation (#004).
+
+## M5 final evaluation (frozen protocol, D-036)
+
+```powershell
+uv run python -m brainsight.evaluation freeze    # validation only → configs/eval/m5_test_protocol.json (done)
+uv run python -m brainsight.evaluation test      # once; refuses a dirty tree, wrong hashes, existing output (done)
+uv run python -m brainsight.evaluation probe     # validation/training probes + latency → m5_probes.json
+uv run python -m brainsight.evaluation analyze   # → docs/evidence/m5_final_evaluation.json
+uv run python scripts/m5_figures.py              # → docs/figures/m5/ + private image figures
+```
+Notebook inputs (no model needed): `m5_final_evaluation.json` (`subsets.{validation,test}.per_arch[A].metrics["overlap.patient_dice"]`
+= mean/sd/values over seeds; `contrasts`; `per_run`; `probes`), the figures, and the git-ignored
+`data/evaluation/m5/{validation,test}_records.csv.gz` (one row per slice and run) and `*_per_patient.csv`.
+Re-running `test` requires deleting its outputs and a decision record (protocol §6: all models re-evaluated together).
 
 ## Reading order for a new session
 

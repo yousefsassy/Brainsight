@@ -81,7 +81,8 @@ def footnote(fig, text: str) -> None:
     fig.canvas.draw()
     inv = fig.transFigure.inverted()
     r = fig.canvas.get_renderer()
-    bottom = min(ax.get_tightbbox(r).transformed(inv).y0 for ax in fig.axes)
+    boxes = [ax.get_tightbbox(r) for ax in fig.axes] + [t.get_window_extent(r) for t in fig.texts]
+    bottom = min(b.transformed(inv).y0 for b in boxes)
     fig.text(0.0, bottom - 0.01, text, fontsize=7.5, color=MUTED, ha="left", va="top", wrap=True)
 
 
@@ -502,7 +503,6 @@ def area_agreement(test, protocol):
         ax.plot([0, lim], [0, lim], color=MUTED, lw=1)
         ax.plot(t, p, "o", ms=3, color=COLOR[a], alpha=0.6, mec="none")
         ax.set_title(f"{NAMES[a]} s{best[a]['seed']}", fontsize=9)
-        ax.set_xlabel("Annotated area (px)")
         ax.grid(axis="both", color=GRID)
         diff, mean = p - t, (p + t) / 2
         bias, sd = diff.mean(), diff.std(ddof=1)
@@ -511,19 +511,20 @@ def area_agreement(test, protocol):
         for v, ls in ((bias, "-"), (bias + 1.96 * sd, "--"), (bias - 1.96 * sd, "--")):
             ax2.axhline(v, color=INK, ls=ls, lw=1)
         ax2.text(
-            0.98,
+            0.03,
             0.04,
             f"bias {bias:+.0f}\nLoA {bias - 1.96 * sd:+.0f} / {bias + 1.96 * sd:+.0f}",
             transform=ax2.transAxes,
-            ha="right",
+            ha="left",
             va="bottom",
             fontsize=7.5,
             color=INK,
         )
         ax2.set_title(f"{NAMES[a]} s{best[a]['seed']}", fontsize=9)
-        ax2.set_xlabel("Mean of predicted and annotated (px)")
         ax2.grid(axis="both", color=GRID)
     axes[0].set_ylabel("Predicted area (px)")
+    fig.supxlabel("Annotated area (px)", fontsize=9, y=-0.04)
+    fig2.supxlabel("Mean of predicted and annotated area (px)", fontsize=9, y=-0.04)
     axes2[0].set_ylabel("Predicted − annotated (px)")
     note = (
         "Test slices with annotated or predicted foreground; best-validation seed per "

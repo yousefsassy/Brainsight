@@ -3,6 +3,66 @@
 Newest first. One entry per working session: what changed, evidence, open items. Results are never
 written here before they exist in saved run outputs.
 
+## 2026-12-13 — M5 final test evaluation (Claude Code, Prompt #004)
+
+No retraining; no change to checkpoints, thresholds or the default model after test inference. Numbers
+below come from `docs/evidence/m5_final_evaluation.json`, `m5_probes.json`, `m5_test_provenance.json`.
+
+**Protocol first (D-036).** New `brainsight.evaluation` (metrics, statistics, inference, probes, CLI) and
+18 tests, committed `10f2444`. `freeze` (validation/training only) reproduced the logged validation patient
+Dice of all 15 `best.pt` exactly, chose per-run secondary thresholds (0.05–0.75), fixed size strata from
+922 training positive slices (≤ 893.8 / ≤ 2310.6 px) and wrote `configs/eval/m5_test_protocol.json`
+(SHA-256 of every checkpoint), committed `e27cfde` (frozen 23:21:45). `test` ran once at `e27cfde` with a
+clean tree, 23:22:04–23:22:47, 15/15 hashes verified, 572 slices × 15 runs.
+
+**Test results (patient macro Dice at 0.5, mean ± sample SD over seeds 42/43/44; validation in brackets):**
+A1 0.8650 ± 0.0198 [0.8398], A2 0.8588 ± 0.0105 [0.8477], A3 0.8434 ± 0.0076 [0.8479], A4 0.8373 ± 0.0132
+[0.8443], A5 0.8082 ± 0.0312 [0.8182]. Global Dice 0.796–0.847, HD95 10.98–14.58 px, ASSD 2.85–3.83 px,
+empty-slice FP rate 0.034 (A2) – 0.076 (A3); missed annotated slices per run 5.3 (A3) – 10.7 (A5) of 204.
+Test ranking differs from validation (D-038); A2 stays the default.
+
+**Planned contrasts (16 test patients, seed-averaged; 95 % bootstrap CI; exact Wilcoxon; Holm):**
+A2−A1 −0.0061 [−0.023, +0.009] p 0.56; A3−A1 −0.0216 [−0.066, +0.012] p 0.025 (Holm 0.100); A4−A2
+−0.0215 [−0.049, −0.005] p 0.016 (Holm 0.078); A4−A3 −0.0061 [−0.022, +0.009] p 0.46; **A5−A4 −0.0291
+[−0.051, −0.011] p 0.0017 (Holm 0.010)**; interaction 0.0000 [−0.021, +0.019] p 0.98. On validation only
+A5−A4 survives Holm as well (−0.0260, Holm 0.0009). Conclusions: no evidence that attention gates or the
+Transformer bottleneck improve patient Dice; a Transformer *disadvantage* is suggested on test but not
+established after correction and not seen on validation; no attention × Transformer interaction; the
+auxiliary classification task lowers segmentation Dice consistently (negative transfer, both subsets).
+
+**Secondary threshold:** test Dice change −0.004 to +0.002 per architecture: no benefit.
+**Size strata (test, 60/76/68 slices):** small-lesion Dice 0.633–0.689, detection 0.87–0.91; medium and
+large 0.81–0.87 with detection ≥ 0.975. **Channel availability:** no channel-incomplete test patient
+(D-037); on validation the 2 FLAIR-only patients score 0.62–0.74 vs 0.84–0.86 for complete ones (descriptive).
+**A5 classification (test):** head AUROC 0.983 ± 0.008, AUPRC 0.964 ± 0.027, accuracy 0.952, F1 0.932, Brier
+0.038, ECE 0.033; mask-derived presence (max pixel probability) of A5 AUROC 0.973, of A1–A4 0.985–0.986;
+head/mask disagreement 3.3 % of slices. The head is marginally above A5's own mask score but not above
+mask-derived presence from A1–A4 (no test of this difference).
+**Quantification (test):** area MAE 161–238 px² (A1 best, A5 worst), median relative error +2.7 % to +8.2 %,
+Pearson r 0.69–0.82, centroid distance 4.4–5.4 px; Bland–Altman limits of agreement about ±1,900–2,500 px².
+**Failures:** the worst test patient (large lesions, complete sequences) scores 0.53–0.66 for A1–A4 and 0.49
+for A5; the empty slice with the largest false positive (small bright oval near the vertex, no annotation)
+is labelled almost entirely by the best-validation A3–A5 models; A5 misses the 10th-percentile example entirely.
+
+**Probes (validation/training only):** |γ| 0.017–0.046, but the scaled branch is 4–11 % of the bottleneck
+norm in A3/A4 (unscaled 1.7–4.9×) and 21–44 % in A5; removing it at inference changes validation Dice by
+−0.002 to +0.002 (A3/A4) and −0.026 for A5 s44: the decoder barely depends on the Transformer in A3/A4.
+Attention α inside vs outside the annotation: ratio > 1 at most levels (up to 16 at 32 px) for A2/A4; A5
+s43/s44 coarse gates < 1. A5 gradient conflict (shared encoder, 40 training batches): cosine +0.13, +0.18,
+−0.03 (30–55 % of batches negative), ‖λ∇cls‖/‖∇seg‖ 1.04, 2.80, 0.14: no consistent conflict; the
+auxiliary gradient is as large as or larger than the segmentation one in 2 of 3 seeds. Not proof of a mechanism.
+Latency batch 1 (rerun at `7681675`): GPU 3.6–6.5 ms, CPU 72–82 ms; parameters 7.76–9.47 M.
+
+**Figures:** 14 aggregate PNGs in `docs/figures/m5/` (comparison, seeds, curves, distributions, contrasts,
+strata, empty-slice FP, ROC/PR, confusion, calibration, area scatter, Bland–Altman, cost, Transformer);
+3 image figures (examples, all architectures, attention) in git-ignored `data/evaluation/m5/figures/`.
+Example slices follow the frozen rank rule; they are re-run inside their evaluation batch because bf16
+outputs depend on batch composition (a batch-1 forward differed from the evaluated mask), and asserted equal.
+
+**App:** Results page shows the test evaluation separately from validation (tables, contrasts, A5 head,
+provenance); stale "not evaluated" text removed; verified in the browser (no overflow, no console errors).
+**Tests:** 160 passed (`uv run --group app pytest`), ruff clean. **Open:** team acceptance of M5; final notebook.
+
 ## 2026-12-13 — M8 runtime verification, visual redesign, portability (Claude Code, Prompt #003D)
 
 No retraining, no change to frozen configurations, test subset not loaded. Evidence:

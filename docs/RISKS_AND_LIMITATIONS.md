@@ -35,6 +35,23 @@ Likelihood / impact: H, M, L. Owner "team" means a human decision is needed.
 - **Single split, small test set:** results may not generalize to other scanners, institutions or
   populations; site mix differs across subsets.
 - **Not clinically validated:** a research prototype; outputs are not diagnoses and must not guide care.
+- **Final evaluation (M5, D-036–D-038):** 16 independent test patients (572 correlated slices) give
+  low power: bootstrap intervals of most contrasts span 0, and seed SD (0.008–0.031 patient Dice) is
+  as large as most architecture differences. No external or multi-site validation; no clinical reader study.
+- **Selection bias:** every checkpoint was chosen by validation patient Dice (17 patients), so validation
+  scores are optimistic; the test ranking differed from the validation ranking (D-038). Per-run
+  validation-tuned thresholds (0.05–0.75) changed mean test Dice by −0.004 to +0.002 only.
+- **Run provenance:** A4 s42 (resumed at epoch 30) and A3 s42 (resumed at epoch 1) continued with fresh
+  worker seeds, so their augmentation sequences differ from an uninterrupted run (same distribution).
+  A3 s42 and A5 s42 started from a dirty working tree (b4d1ec4, af3f250) and A4 s42 resumed from one;
+  the uncommitted state is not reconstructable, although `git diff` shows no change to training, model,
+  data or config code between those commits and the evaluated code (DEVLOG #003C).
+- **No channel-availability evidence on test:** all 16 test patients have complete sequences (D-037);
+  FLAIR-only behaviour rests on 2 validation patients.
+- **Annotation:** one manual FLAIR mask per slice from a single public dataset; inter-rater variability is
+  unknown, and small lesions (≤ 894 px², training p33) have the lowest Dice and detection.
+- **LLM reports** only rephrase structured findings; they can still mis-state them (validator limits,
+  K-10) and are not part of any reported metric.
 
 ## 3. Potentially unnecessary complexity (recommendations)
 

@@ -300,33 +300,38 @@ else:
             "IoU",
             "Precision",
             "Recall",
-            "Positive-slice Dice",
-            "Empty-slice FP",
-            "HD95 px",
-            "ASSD px",
-            "Missed / run",
         ],
         [
             [a, ms(V, a, "overlap.patient_dice"), ms(T, a, "overlap.patient_dice")]
-            + [
-                ms(T, a, f"overlap.{k}")
-                for k in (
-                    "global_dice",
-                    "iou",
-                    "precision",
-                    "recall",
-                    "positive_slice_dice",
-                    "empty_slice_fp_rate",
-                )
-            ]
-            + [
+            + [ms(T, a, f"overlap.{k}") for k in ("global_dice", "iou", "precision", "recall")]
+            for a in order
+        ],
+        numeric=set(range(1, 7)),
+        highlight=default,
+    )
+    ui.table(
+        [
+            "Arch (test)",
+            "Positive-slice Dice",
+            "Empty-slice FP rate",
+            "HD95 px",
+            "ASSD px",
+            "Missed slices / run",
+            "FP-on-empty slices / run",
+        ],
+        [
+            [
+                a,
+                ms(T, a, "overlap.positive_slice_dice"),
+                ms(T, a, "overlap.empty_slice_fp_rate"),
                 ms(T, a, "boundary.hd95_px", 2),
                 ms(T, a, "boundary.assd_px", 2),
                 ms(T, a, "boundary.missed_slices", 1),
+                ms(T, a, "boundary.false_positive_on_empty_slices", 1),
             ]
             for a in order
         ],
-        numeric=set(range(1, 12)),
+        numeric=set(range(1, 7)),
         highlight=default,
     )
     st.caption(
@@ -362,50 +367,47 @@ else:
         "intervals spanning 0 are inconclusive, not evidence of equivalence."
     )
     strata = ("small", "medium", "large")
-    left, right = st.columns(2, gap="large")
-    with left:
-        ui.table(
-            ["Arch", "Test pDice @ 0.5", "@ validation threshold"] + [f"{s} Dice" for s in strata],
+    ui.table(
+        ["Arch", "Test pDice @ 0.5", "@ validation threshold"] + [f"{s} Dice" for s in strata],
+        [
             [
-                [
-                    a,
-                    ms(T, a, "overlap.patient_dice"),
-                    ms(T, a, "overlap_secondary_threshold.patient_dice"),
-                ]
-                + [ms(T, a, f"size_strata.{s}.positive_slice_dice", 3) for s in strata]
-                for a in order
-            ],
-            numeric={1, 2, 3, 4, 5},
-            highlight=default,
-        )
-        st.caption(
-            "Secondary threshold: chosen per run on validation (reported separately, never "
-            "replacing 0.5). Size strata: training-set percentiles 33/67 of annotated area."
-        )
-    with right:
-        head = "classification.head"
-        mask = "classification.mask_derived"
-        ui.table(
-            ["Slice presence (test)", "AUROC", "AUPRC", "Accuracy", "F1", "Brier", "ECE"],
-            [
-                ["A5 classifier head"]
-                + [
-                    ms(T, "A5", f"{head}.{k}", 3)
-                    for k in ("auroc", "auprc", "accuracy", "f1", "brier", "ece")
-                ],
+                a,
+                ms(T, a, "overlap.patient_dice"),
+                ms(T, a, "overlap_secondary_threshold.patient_dice"),
             ]
+            + [ms(T, a, f"size_strata.{s}.positive_slice_dice", 3) for s in strata]
+            for a in order
+        ],
+        numeric={1, 2, 3, 4, 5},
+        highlight=default,
+    )
+    st.caption(
+        "Secondary threshold: chosen per run on validation (reported separately, never "
+        "replacing 0.5). Size strata: training-set percentiles 33/67 of annotated area."
+    )
+    head = "classification.head"
+    mask = "classification.mask_derived"
+    ui.table(
+        ["Slice presence (test)", "AUROC", "AUPRC", "Accuracy", "F1", "Brier", "ECE"],
+        [
+            ["A5 classifier head"]
             + [
-                [f"{a} mask (max p)"]
-                + [ms(T, a, f"{mask}.{k}", 3) for k in ("auroc", "auprc", "accuracy", "f1")]
-                + ["—", "—"]
-                for a in order
+                ms(T, "A5", f"{head}.{k}", 3)
+                for k in ("auroc", "auprc", "accuracy", "f1", "brier", "ece")
             ],
-            numeric={1, 2, 3, 4, 5, 6},
-        )
-        st.caption(
-            "Mask-derived presence: maximum pixel probability (> 0.5 ⇔ predicted area > 0). "
-            "Calibration only for the A5 head; probabilities are raw, not recalibrated."
-        )
+        ]
+        + [
+            [f"{a} mask (max p)"]
+            + [ms(T, a, f"{mask}.{k}", 3) for k in ("auroc", "auprc", "accuracy", "f1")]
+            + ["—", "—"]
+            for a in order
+        ],
+        numeric={1, 2, 3, 4, 5, 6},
+    )
+    st.caption(
+        "Mask-derived presence: maximum pixel probability (> 0.5 ⇔ predicted area > 0). "
+        "Calibration only for the A5 head; probabilities are raw, not recalibrated."
+    )
     prov = final["provenance"]
     st.caption(
         f"Evaluated once at commit {prov['evaluation_commit'][:7]} ({prov['started']}), protocol "
@@ -604,12 +606,3 @@ else:
             )
         else:
             st.caption("Transformer γ: no Transformer run (A3–A5) recorded.")
-
-# ---- test set -------------------------------------------------------------------------------
-ui.section("Test set", "reserved for the final evaluation")
-ui.note(
-    "info",
-    "Not evaluated",
-    "The 16 test patients are used once, for the final evaluation of frozen configurations after "
-    "explicit authorization (M9). This page reads no test-set artifact and shows no test number.",
-)

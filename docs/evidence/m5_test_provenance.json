@@ -1,0 +1,118 @@
+{
+  "evaluation_commit": "e27cfde74607d90a8db174f2b8453ffb2c8bcbd6",
+  "working_tree_clean": true,
+  "protocol": "configs/eval/m5_test_protocol.json",
+  "protocol_sha256": "a45a119fabaec7ed5133103e0c4c8a47495e521929f63a74351b125168c85a4d",
+  "started": "2026-12-13T23:22:04",
+  "finished": "2026-12-13T23:22:47",
+  "data": {
+    "dataset_fingerprint": "915dfeba2cd581b2c2431bd6be9014a1eb8f5d41a52d072e3a9e868fea17ccd2",
+    "split_id": "lgg_patient_split_v1",
+    "split_sha256": "1ced0557692f274305bb1d7a898958249ce6a59df9625a054baae6b0899df073"
+  },
+  "test_slices": 572,
+  "runs_evaluated": 15,
+  "checkpoints_verified": [
+    {
+      "experiment": "a1-unet__main__s42",
+      "sha256": "0372705053a20e268525dab79d952799c82eb8952f6d846aaef91a470f009529",
+      "seconds": 2.9165604999943753
+    },
+    {
+      "experiment": "a1-unet__main__s43",
+      "sha256": "59499b3531647645a1d0d3e70546d712e8cd086279954130c0bb27a540721c7a",
+      "seconds": 2.550296800000069
+    },
+    {
+      "experiment": "a1-unet__main__s44",
+      "sha256": "9cd52ee77db899ffe6c0c20682644a77d89344da29c2768bb08fdd319b70f8d3",
+      "seconds": 2.5767695999966236
+    },
+    {
+      "experiment": "a2-attention_unet__main__s42",
+      "sha256": "e0bbbb8c0fec2c87b8be678e766b7070285b94706533846638cc9faaeec3b76f",
+      "seconds": 2.8114122999977553
+    },
+    {
+      "experiment": "a2-attention_unet__main__s43",
+      "sha256": "c81e9d07dfda33569052283f429f31177d2eaf230a3984ed36e67fd468e3b154",
+      "seconds": 2.7057478000060655
+    },
+    {
+      "experiment": "a2-attention_unet__main__s44",
+      "sha256": "22591636cf8ebacd64736d77230675eeb6c648bc3e44d0bce2d23464459c1d13",
+      "seconds": 2.687269900001411
+    },
+    {
+      "experiment": "a3-transformer_unet__main__s42",
+      "sha256": "ed665a0342451f0c0d16c5d5dc80b746f232cbfde2f0889010cac139b1c784c0",
+      "seconds": 2.7429809999957797
+    },
+    {
+      "experiment": "a3-transformer_unet__main__s43",
+      "sha256": "bef6ba868fd6c68c8c0f40a7df8299d6f7004c3e03fff8f3897c32c5457246b7",
+      "seconds": 2.6625414000009187
+    },
+    {
+      "experiment": "a3-transformer_unet__main__s44",
+      "sha256": "2cb472d2ec27bbe10fcf15e23ae429a26dc8026ffecba8b109285525ca8305f8",
+      "seconds": 2.6794273999985307
+    },
+    {
+      "experiment": "a4-hybrid_unet__main__s42",
+      "sha256": "1c5e4e3490d00bf36e397c8f349e0bb15766f7f546271fd78a9c0b2fa7cad7f8",
+      "seconds": 2.8401647999999113
+    },
+    {
+      "experiment": "a4-hybrid_unet__main__s43",
+      "sha256": "3bb1da6a5b9c58a36da5049da5c96cb3a1af14451a87cc739cc594573117b8a1",
+      "seconds": 2.832518199997139
+    },
+    {
+      "experiment": "a4-hybrid_unet__main__s44",
+      "sha256": "46e2da676ec3fcc1405ef797fa657f43675fbb9afd3fae15a5a576435396ae25",
+      "seconds": 2.889954799997213
+    },
+    {
+      "experiment": "a5-multitask_hybrid_unet__main__s42",
+      "sha256": "2c2b29a51ba80f3a0146ae6d6d339f2a000966b36794099303e27714cfa75a69",
+      "seconds": 2.8792425999999978
+    },
+    {
+      "experiment": "a5-multitask_hybrid_unet__main__s43",
+      "sha256": "a0af4f883547d68c4781c7fdd607d97c28966f11566b34ce0b59728161ae12bc",
+      "seconds": 2.8797304999970947
+    },
+    {
+      "experiment": "a5-multitask_hybrid_unet__main__s44",
+      "sha256": "219826a7dce620e88c1e5221eb9362588efb3bed3001ec759c3d260d0c379750",
+      "seconds": 3.224259599999641
+    }
+  ],
+  "environment": {
+    "python": "3.12.11",
+    "executable": "C:\\Projects\\Brainsight\\.venv\\Scripts\\python.exe",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "cpu_logical_cores": 16,
+    "torch_cuda_build": "13.0",
+    "cudnn": 92400,
+    "cuda_available": true,
+    "packages": {
+      "brainsight": "0.1.0",
+      "torch": "2.14.1+cu130",
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "pillow": "13.0.0",
+      "matplotlib": "3.11.2",
+      "tqdm": "4.70.1",
+      "kagglehub": "1.0.3"
+    },
+    "gpu": {
+      "name": "NVIDIA GeForce RTX 3060",
+      "compute_capability": "8.6",
+      "vram_gib": 12.0,
+      "bf16_native": true
+    }
+  },
+  "outputs": "data/evaluation/m5/test_records.csv.gz, test_pred_masks_packed.npz (git-ignored)"
+}
