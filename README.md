@@ -41,24 +41,21 @@ bounds so the preinstalled PyTorch is kept. On a T4, use fp16 with gradient scal
 
 **Environment variables:** copy `.env.example` to `.env` and run commands with
 `uv run --env-file .env ...`. Data, runs and checkpoints default to `./data`, `./runs`, `./checkpoints`
-and are never committed.
+respectively. Only the pinned public MRI pairs and verified M5 export are included.
 
 ## Streamlit dashboard
 
 Run from the repository root. Install [uv](https://docs.astral.sh/uv/getting-started/installation/)
-and obtain the trusted M5 export from the team. The ZIP already includes its top-level `m5/`
-folder. Skip extraction if the bundle is already installed.
+to use the included M5 export and public demo images.
 
 ```bash
 export PATH="$HOME/.local/bin:$PATH"
-unzip -n ~/Downloads/brainsight_m5_bundle.zip -d checkpoints
 uv sync --group app
 uv run python scripts/export_models.py verify checkpoints/m5
 BRAINSIGHT_RUNS_DIR="$PWD/checkpoints/m5" uv run --group app streamlit run app/streamlit_app.py --server.port 8501
 ```
 
-Open [localhost:8501](http://localhost:8501). On Windows, unpack the export under
-`checkpoints\m5` and use `scripts\start_app.bat`. The analyzer verifies the manifest before
+Open [localhost:8501](http://localhost:8501). On Windows, use `scripts\start_app.bat`. The analyzer verifies the manifest before
 loading the selected network and runs on CPU. A2 Attention U-Net (seed 43) is the default.
 
 **MRI Analyzer** accepts a single 256 × 256 unsigned 8-bit LGG TIFF or lossless PNG with
@@ -68,7 +65,6 @@ use photographs, screenshots or converted grayscale scans. JPEG is lossy. PDFs c
 show a local first-page preview when Poppler’s `pdftoppm` is available. Uploads are limited
 to 5 MB.
 
-To enable demos, run `uv run python -c "from brainsight.data import download_dataset; download_dataset()"`.
 Choose **Demo images**, then a **Validation patient** and an **MRI slice**. All 643 slices
 from the 17 validation patients are available, including slices with empty annotations.
 Patient numbers follow sorted dataset IDs. Expand **Dataset details** to see the original ID.
@@ -109,7 +105,7 @@ notebooks/        final notebook (generated) and its Markdown sources
 scripts/          command-line tools (environment, data preparation, model profiling)
 src/brainsight/   Python package shared by scripts, notebook and app
 tests/            pytest suite
-data/, checkpoints/   local only (git-ignored)
+data/, checkpoints/   pinned public MRI pairs and M5 inference weights
 ```
 
 Modules for data, models, training, evaluation, quantification, reporting and the app are added by
@@ -118,5 +114,7 @@ their milestones ([docs/ROADMAP.md](docs/ROADMAP.md)).
 ## Dataset
 
 [LGG MRI Segmentation](https://www.kaggle.com/datasets/mateuszbuda/lgg-mri-segmentation)
-(Buda et al.), downloaded with KaggleHub; not redistributed here.
+by Mateusz Buda, version 2. The included MRI slices and masks are distributed under
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+See [dataset credits and scope](data/README.md).
 See [docs/DATASET_SPECIFICATION.md](docs/DATASET_SPECIFICATION.md).

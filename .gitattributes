@@ -4,3 +4,7 @@ references/** -text
 configs/splits/*.json -text
 *.png binary
 *.pdf binary
+# Preserve exported hashes and public MRI pixels across platforms.
+checkpoints/m5/** -text
+checkpoints/m5/**/best.pt binary
+data/raw/datasets/mateuszbuda/lgg-mri-segmentation/versions/2/kaggle_3m/**/*.tif binary

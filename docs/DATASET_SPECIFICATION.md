@@ -13,7 +13,7 @@ Status labels: **VERIFIED** (recomputed from the raw files in M0/M1), **RECORDED
 | Origin | TCIA images of 110 TCGA lower-grade glioma patients with a FLAIR sequence and genomic cluster data (dataset README) | RECORDED |
 | Annotation | "Manual FLAIR abnormality segmentation masks" (README); radiologist approval per the dataset author's repository | RECORDED |
 | Reference paper | Buda et al., *Computers in Biology and Medicine* 2019 (dataset author's study) | UNVERIFIED citation details |
-| License / terms | **CC BY-NC-SA 4.0** (Kaggle API metadata `licenseNameNullable`, fetched 2026-12-13): attribution, non-commercial, share-alike. Academic use is permitted; any published derived image must credit the dataset and carry the same license. Images stay out of the repository (D-016) | VERIFIED (M1) |
+| License / terms | **CC BY-NC-SA 4.0** (Kaggle API metadata `licenseNameNullable`, fetched 2026-12-13): attribution, non-commercial, share-alike. Academic use is permitted; any published derived image must credit the dataset and carry the same license. The public MRI pairs now ship with the dashboard, superseding D-016 for these files only. See [credits](../data/README.md) | VERIFIED (M1) |
 
 ## 2. Segmentation target (wording rule)
 

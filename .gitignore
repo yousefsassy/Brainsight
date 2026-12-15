@@ -17,7 +17,7 @@ dist/
 *.pem
 kaggle.json
 
-# --- Data: datasets, caches and extracted archives stay local ---
+# --- Data: keep additional data and caches local ---
 data/*
 !data/README.md
 *.tif
@@ -26,7 +26,7 @@ data/*
 *.nii.gz
 *.dcm
 
-# --- Model artifacts and raw run outputs (distributed outside Git) ---
+# --- Keep additional model artifacts and raw runs local ---
 checkpoints/*
 !checkpoints/README.md
 runs/

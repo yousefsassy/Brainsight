@@ -1,0 +1,49 @@
+{
+  "experiment": "a3-transformer_unet__main__s43",
+  "train_config": {
+    "arch": "A3",
+    "seed": 43,
+    "variant": "main",
+    "normalization": "slice_zscore",
+    "dice_mode": "batch",
+    "dice_smooth": 1.0,
+    "bce_weight": 0.5,
+    "dice_weight": 0.5,
+    "cls_weight": 0.3,
+    "lr": 0.0001,
+    "weight_decay": 0.01,
+    "batch_size": 16,
+    "num_workers": 2,
+    "max_epochs": 100,
+    "early_stopping_patience": 15,
+    "scheduler_factor": 0.5,
+    "scheduler_patience": 5,
+    "threshold": 0.5,
+    "precision": "bf16",
+    "deterministic": true
+  },
+  "preprocess": {
+    "normalization": "slice_zscore",
+    "hflip_p": 0.5,
+    "rotate_deg": 10.0,
+    "scale_range": 0.0,
+    "intensity_jitter": 0.0
+  },
+  "data": {
+    "dataset_fingerprint": "915dfeba2cd581b2c2431bd6be9014a1eb8f5d41a52d072e3a9e868fea17ccd2",
+    "split_id": "lgg_patient_split_v1",
+    "split_sha256": "1ced0557692f274305bb1d7a898958249ce6a59df9625a054baae6b0899df073"
+  },
+  "device": "cuda",
+  "model_config": {
+    "arch": "A3",
+    "transformer_dropout": 0.1,
+    "gamma_init": 0.0,
+    "cls_dropout": 0.1,
+    "code_name": "transformer_unet",
+    "name": "U-Net + Transformer bottleneck",
+    "attention_gates": false,
+    "transformer": true,
+    "classification": false
+  }
+}
