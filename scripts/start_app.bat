@@ -1,6 +1,6 @@
 @echo off
 rem BrainSight AI research workstation: double-click or run from any folder.
-rem Uses runs\ when it holds trained runs, otherwise the exported bundle checkpoints\m5\
+rem Uses the exported bundle checkpoints\m5\
 rem (scripts\export_models.py). Works without a GPU and without Ollama.
 setlocal
 cd /d "%~dp0.."
@@ -13,7 +13,7 @@ if errorlevel 1 (
 )
 
 if not defined BRAINSIGHT_RUNS_DIR (
-  if not exist "runs\*__main__*" if exist "checkpoints\m5\MANIFEST.json" set "BRAINSIGHT_RUNS_DIR=%cd%\checkpoints\m5"
+  if exist "checkpoints\m5\MANIFEST.json" set "BRAINSIGHT_RUNS_DIR=%cd%\checkpoints\m5"
 )
 if defined BRAINSIGHT_RUNS_DIR echo Models: %BRAINSIGHT_RUNS_DIR%
 if exist "%BRAINSIGHT_RUNS_DIR%\MANIFEST.json" (

@@ -43,40 +43,43 @@ bounds so the preinstalled PyTorch is kept. On a T4, use fp16 with gradient scal
 `uv run --env-file .env ...`. Data, runs and checkpoints default to `./data`, `./runs`, `./checkpoints`
 and are never committed.
 
-## Streamlit app (M8)
+## Streamlit dashboard
 
-```powershell
-uv sync --group app                                   # adds Streamlit to .venv (not while training)
-uv run --group app streamlit run app/streamlit_app.py # opens http://localhost:8501
+Run from the repository root. Install [uv](https://docs.astral.sh/uv/getting-started/installation/)
+and obtain the trusted M5 export from the team. The ZIP already includes its top-level `m5/`
+folder. Skip extraction if the bundle is already installed.
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+unzip -n ~/Downloads/brainsight_m5_bundle.zip -d checkpoints
+uv sync --group app
+uv run python scripts/export_models.py verify checkpoints/m5
+BRAINSIGHT_RUNS_DIR="$PWD/checkpoints/m5" uv run --group app streamlit run app/streamlit_app.py --server.port 8501
 ```
 
-Five pages: **Overview** (dataset facts from `docs/evidence/`, architectures, pipeline, limitations),
-**MRI Analysis** (validation slice or uploaded LGG TIFF → probability, mask, overlay, contour/box/centroid,
-attention, pixel measurements, A5 classifier agreement, annotation comparison), **Architecture
-Comparison** (several checkpoints on one validation slice), **Experimental Results** (curves and tables
-read live from `runs/`), **Reporting** (structured findings, template report, optional local LLM,
-exports). Checkpoints are discovered from finished runs in `runs/`; nothing can be uploaded except a TIFF
-slice. The local LLM is optional: start Ollama yourself (`ollama serve`, model `qwen3:8b`); the app
-never starts it and falls back to the template report. Test-set slices are never shown.
+Open [localhost:8501](http://localhost:8501). On Windows, unpack the export under
+`checkpoints\m5` and use `scripts\start_app.bat`. The analyzer verifies the manifest before
+loading the selected network and runs on CPU. A2 Attention U-Net (seed 43) is the default.
 
-**For teammates (Windows, no training needed).** The default model is A2 (D-033); all five stay
-selectable.
+**MRI Analyzer** accepts a single 256 × 256 unsigned 8-bit LGG TIFF or lossless PNG with
+pre-contrast, FLAIR and post-contrast channels in that order. Confirm provenance from the
+original export. Dimensions and colors alone cannot establish sequence identity. Never
+use photographs, screenshots or converted grayscale scans. JPEG is lossy. PDFs can only
+show a local first-page preview when Poppler’s `pdftoppm` is available. Uploads are limited
+to 5 MB.
 
-1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/), clone this repository, and
-   download the dataset once (`uv run python scripts/prepare_data.py`; needed for validation slices,
-   not for uploads).
-2. Get the model bundle from the team share (never from Git) and unpack it to `checkpoints\m5\`
-   (it contains `MANIFEST.json`). It is produced with `uv run python scripts/export_models.py export`
-   and checked with `uv run python scripts/export_models.py verify checkpoints/m5`.
-3. Double-click `scripts\start_app.bat` (or run it from PowerShell). It verifies the bundle, installs
-   the app group and opens http://localhost:8501. Without a local `runs\` it uses `checkpoints\m5\`;
-   `BRAINSIGHT_RUNS_DIR` overrides both.
+To enable demos, run `uv run python -c "from brainsight.data import download_dataset; download_dataset()"`.
+The selector uses the largest annotated slice from each of five validation patients.
+These deliberately selected examples illustrate the workflow and cannot estimate performance.
 
-No GPU is required: inference runs on CPU (about 70–85 ms per slice here) and the GPU option appears
-only when CUDA is available. The lock installs CUDA builds of PyTorch, which also run on CPU (a
-lighter CPU-only PyTorch install is possible but has not been tested). Ollama is optional: without it
-the deterministic template report is used and the reason is shown. Without checkpoints the app still
-opens and says that no checkpoint is loadable.
+**Generate Report** uses local Ollama with `qwen3:8b` when installed (`ollama pull qwen3:8b`).
+Only structured findings reach the local model. Failed validation or connection errors
+produce a deterministic report. Downloads use Markdown. This academic prototype has no
+clinical validation.
+
+**Research Results** reads saved evaluation and parameter evidence from `docs/evidence/`.
+All 15 runs contribute to the comparison. Epoch curves are limited to available logs
+(one selected run per architecture in the supplied bundle). No evaluation runs on page load.
 
 ## Final notebook (M9)
 
