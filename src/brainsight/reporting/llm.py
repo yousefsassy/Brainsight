@@ -149,6 +149,20 @@ class OpenAICompatibleProvider:
             "temperature": 0,
             "response_format": {"type": "json_object"},
         }
+        # Keep local Qwen3 rewrites within the report timeout on CPU hosts.
+        if self.model.split(":")[0] == "qwen3" and urlparse(self.base_url).hostname in {
+            "localhost",
+            "127.0.0.1",
+            "::1",
+        }:
+            body["reasoning_effort"] = "none"
+            body["messages"][0]["content"] += (
+                "\nIn both paragraphs describe a model prediction on this slice. "
+                "Omit probabilities entirely. Pixel scores do not measure slice-level presence. "
+                "For a nonempty mask report n_components, total foreground area_px and "
+                "percent_of_image. Omit coordinates and shape details. Use the phrase "
+                "'the model predicts' in the impression."
+            )
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"

@@ -226,7 +226,8 @@ def test_llm_unavailable_falls_back(findings, monkeypatch):
     assert report.mode == "template" and report.fallback_reason == "no LLM configured"
 
 
-def test_openai_compatible_provider_http(findings, monkeypatch):
+@pytest.mark.parametrize("model", ["test-model", "qwen3:8b"])
+def test_openai_compatible_provider_http(findings, monkeypatch, model):
     """Real HTTP client code against a local stand-in server (no model inference)."""
     seen = {}
     reply = good_reply(findings)
@@ -249,16 +250,18 @@ def test_openai_compatible_provider_http(findings, monkeypatch):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         monkeypatch.setenv("BRAINSIGHT_LLM_BASE_URL", f"http://127.0.0.1:{server.server_port}/v1")
-        monkeypatch.setenv("BRAINSIGHT_LLM_MODEL", "test-model")
+        monkeypatch.setenv("BRAINSIGHT_LLM_MODEL", model)
         monkeypatch.setenv("BRAINSIGHT_LLM_API_KEY", "k")
         provider = OpenAICompatibleProvider.from_env()
         assert "k" not in provider.describe()
         report = generate_report(findings)
     finally:
         server.shutdown()
-    assert report.mode == "llm" and report.llm.startswith("test-model at 127.0.0.1")
+    assert report.mode == "llm" and report.llm.startswith(f"{model} at 127.0.0.1")
     assert seen["path"] == "/v1/chat/completions" and seen["auth"] == "Bearer k"
-    assert seen["body"]["model"] == "test-model" and seen["body"]["temperature"] == 0
+    assert seen["body"]["model"] == model and seen["body"]["temperature"] == 0
+    effort = seen["body"].get("reasoning_effort")
+    assert effort == ("none" if model == "qwen3:8b" else None)
     assert "TCGA" not in json.dumps(seen["body"])
 
 
