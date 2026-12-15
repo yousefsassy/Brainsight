@@ -207,3 +207,20 @@ def test_missing_demos_leave_upload_available(runs_dir, monkeypatch):
     assert at.button[0].disabled
     at.segmented_control[0].set_value("Upload MRI").run()
     assert at.get("file_uploader")
+
+
+@pytest.mark.skipif(not _dataset_present(), reason="LGG dataset not downloaded")
+def test_patient_and_slice_selection(runs_dir):
+    import services
+
+    df = services.examples()
+    at = fresh()
+    at.segmented_control[0].set_value("Demo images").run()
+    assert at.selectbox[0].options == [f"Patient {i:02}" for i in range(1, 18)]
+    for number, (pid, group) in enumerate(df.groupby("patient_id", sort=True), 1):
+        at.selectbox[0].set_value(number).run()
+        assert not at.exception
+        assert at.code[0].value == pid
+        assert at.selectbox[1].options == [f"Slice {i}" for i in sorted(group.slice_index)]
+        at.selectbox[1].set_value(12).run()
+        assert at.session_state["identity"][1] == (pid, 12)

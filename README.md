@@ -69,8 +69,10 @@ show a local first-page preview when Poppler’s `pdftoppm` is available. Upload
 to 5 MB.
 
 To enable demos, run `uv run python -c "from brainsight.data import download_dataset; download_dataset()"`.
-The selector uses the largest annotated slice from each of five validation patients.
-These deliberately selected examples illustrate the workflow and cannot estimate performance.
+Choose **Demo images**, then a **Validation patient** and an **MRI slice**. All 643 slices
+from the 17 validation patients are available, including slices with empty annotations.
+Patient numbers follow sorted dataset IDs. Expand **Dataset details** to see the original ID.
+Each patient opens on a slice with the largest annotated area for demonstration purposes.
 
 **Generate Report** uses local Ollama with `qwen3:8b` when installed (`ollama pull qwen3:8b`).
 Only structured findings reach the local model. Failed validation or connection errors

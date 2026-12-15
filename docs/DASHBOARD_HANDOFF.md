@@ -11,8 +11,9 @@ model and caches at most two networks. A2 seed 43 is the default. Preprocessing,
 weights, mask threshold and the quantification pipeline are unchanged.
 
 The upload confirmation records the user's assertion of channel provenance. It cannot
-independently identify MRI modalities. Demos come from the frozen validation split and
-are selected for large annotated regions. Never use them as a performance sample.
+independently identify MRI modalities. All validation slices are selectable by patient.
+Dataset details shows the original ID. Each patient's initial slice maximizes annotated area.
+These defaults are for demonstration and cannot estimate performance.
 
 For a walkthrough, choose Demo images, run A2, generate a report and download Markdown.
 Switching the input or model clears previous findings. A5 also displays its uncalibrated

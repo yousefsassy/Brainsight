@@ -69,21 +69,34 @@ def upload():
 def demo():
     try:
         df = services.examples()
-        # Large annotated slices from different validation patients.
-        peaks = df.loc[df.groupby("patient_id").annotated_px.idxmax()]
-        choices = peaks.sort_values("annotated_px", ascending=False).head(5)
-        if not choices.empty:
-            index = st.selectbox(
-                "Validation slice",
-                range(len(choices)),
-                format_func=lambda i: f"Demo {i + 1:02}  ·  Slice {choices.iloc[i].slice_index}",
+        if not df.empty:
+            patients = sorted(df.patient_id.unique())
+            number = st.selectbox(
+                "Validation patient",
+                range(1, len(patients) + 1),
+                format_func=lambda n: f"Patient {n:02}",
+                key="validation_patient",
             )
-            row = choices.iloc[index]
-            return services.example(row.image_path, row.mask_path)[0]
+            patient_id = patients[number - 1]
+            rows = df[df.patient_id == patient_id].set_index("slice_index").sort_index()
+            slices = rows.index.tolist()
+            selected = st.selectbox(
+                "MRI slice",
+                slices,
+                index=slices.index(rows.annotated_px.idxmax()),
+                format_func=lambda n: f"Slice {n}",
+                key=f"validation_slice_{number}",
+            )
+            with st.expander("Dataset details"):
+                st.caption("Validation patient ID")
+                st.code(patient_id, language=None)
+                st.caption(f"{len(slices)} available slices · Default chosen by annotation area")
+            row = rows.loc[selected]
+            return services.example(row.image_path, row.mask_path)[0], (patient_id, selected)
     except (OSError, ValueError, RuntimeError, KeyError):
         pass
     st.info("No local validation slices found. Upload an MRI or install the pinned LGG dataset.")
-    return None
+    return None, None
 
 
 def report_panel(findings):
@@ -143,7 +156,10 @@ with left, st.container(border=True, key="input_panel"):
         label_visibility="collapsed",
         width="stretch",
     )
-    image = demo() if source == "Demo images" else upload()
+    if source == "Demo images":
+        image, selection = demo()
+    else:
+        image, selection = upload(), None
     arch = st.selectbox(
         "Segmentation model",
         list(ui.MODELS),
@@ -158,7 +174,11 @@ with left, st.container(border=True, key="input_panel"):
         icon=":material/center_focus_strong:",
     )
 
-identity = (source, arch, hashlib.sha256(image.tobytes()).digest()) if image is not None else None
+identity = (
+    (source, selection, arch, hashlib.sha256(image.tobytes()).digest())
+    if image is not None
+    else None
+)
 if identity != state.get("identity") or run:
     state.pop("analysis", None)
     state.pop("report", None)
