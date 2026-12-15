@@ -248,3 +248,12 @@ def style_chart(chart, height: int | None = 230):
         .configure_title(color=TEXT, fontSize=12, fontWeight=600, anchor="start")
         .configure_header(labelColor=TEXT, labelFont=MONO, labelFontSize=11, labelFontWeight=600)
     )
+
+
+MODELS = {
+    "A1": "Standard U-Net",
+    "A2": "Attention U-Net",
+    "A3": "Transformer U-Net",
+    "A4": "Hybrid Transformer Attention U-Net",
+    "A5": "Multi-task Hybrid U-Net",
+}

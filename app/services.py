@@ -1,7 +1,7 @@
 """Cached access to runs, checkpoints, models, validation examples and evidence.
 
 All Streamlit caching lives here. PyTorch is imported only by the functions that need a model, so
-the Overview sidebar and the Results page work from JSON artifacts alone.
+the Research Results page works from JSON artifacts alone.
 """
 
 from __future__ import annotations
@@ -194,3 +194,21 @@ def local_llm():
         return None, f"{base} is not a local address; the app sends findings only to a local model"
     timeout = float(os.environ.get("BRAINSIGHT_LLM_TIMEOUT", "120"))
     return OpenAICompatibleProvider(base, model, None, timeout), None
+
+
+def verified_checkpoint(arch: str) -> dict | None:
+    """Check the whole export before deserializing any model."""
+    root = experiments.runs_root()
+    if experiments.verify_bundle(root):
+        raise ValueError("Model bundle missing or damaged. Verify checkpoints/m5 before analysis.")
+    manifest = json.loads((root / experiments.MANIFEST).read_text(encoding="utf-8"))
+    exported = {r["run_dir"] for r in manifest["runs"] if r["arch"] == arch}
+    for row in checkpoints():
+        folder = Path(row["run_dir"])
+        if (
+            row["arch"] == arch
+            and folder.name in exported
+            and experiments.manifest_sha256(folder / "best.pt")
+        ):
+            return row
+    return None
