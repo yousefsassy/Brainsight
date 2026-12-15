@@ -21,11 +21,8 @@ from brainsight.data.index import data_dir, kagglehub_root  # noqa: E402
 APP = Path(__file__).resolve().parents[1] / "app"
 ENTRY = str(APP / "streamlit_app.py")
 PAGES = [
-    "views/overview.py",
     "views/analysis.py",
-    "views/compare.py",
     "views/results.py",
-    "views/report.py",
 ]
 
 
@@ -78,12 +75,19 @@ def test_results_page_tolerates_partial_runs(runs_dir):
 
 
 def test_no_checkpoint_upload_anywhere():
-    """The only uploader accepts TIFF slices: an uploaded PyTorch file can never be loaded."""
+    """The uploader accepts only images and PDFs: an uploaded PyTorch file can never be loaded."""
     for path in APP.rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "file_uploader":
                 kinds = next(k.value for k in node.keywords if k.arg == "type")
-                assert {e.value for e in kinds.elts} <= {"tif", "tiff"}, path
+                assert {e.value for e in kinds.elts} <= {
+                    "tif",
+                    "tiff",
+                    "png",
+                    "jpg",
+                    "jpeg",
+                    "pdf",
+                }, path
 
 
 def test_llm_only_on_loopback(runs_dir, monkeypatch):
@@ -113,7 +117,8 @@ def test_examples_are_validation_only():
 
 
 @pytest.mark.skipif(not _dataset_present(), reason="LGG dataset not downloaded")
-def test_validation_slice_end_to_end(runs_dir):
+def test_validation_slice_end_to_end(runs_dir, monkeypatch):
+    monkeypatch.setenv("BRAINSIGHT_LLM_BASE_URL", "https://example.org")
     sys.path.insert(0, str(Path(__file__).parent))
     from test_inference import save_checkpoint
 
@@ -125,16 +130,80 @@ def test_validation_slice_end_to_end(runs_dir):
     (run / "summary.json").write_text(
         json.dumps({"status": "completed", "best_epoch": 3, "best_patient_dice": 0.5})
     )
-    at = fresh("views/analysis.py")
-    at.toggle(key="an_attn").set_value(True).run()
-    next(b for b in at.button if b.label == "Run segmentation").click().run()
-    assert not at.exception, at.exception
-    analysis = at.session_state["analysis"]
-    assert analysis["pred"].mask.shape == (256, 256) and analysis["pred"].attention
-    at.toggle(key="an_truth").set_value(True).run()
-    assert not at.exception, at.exception
+    from brainsight import experiments
 
-    at.switch_page("views/report.py").run()
-    next(b for b in at.button if b.label == "Generate report").click().run()
+    weight = run / "best.pt"
+    manifest = {
+        "runs": [{"run_dir": run.name, "arch": "A2"}],
+        "files": {
+            f"{run.name}/best.pt": {
+                "bytes": weight.stat().st_size,
+                "sha256": experiments.sha256(weight),
+            }
+        },
+    }
+    (runs_dir / "MANIFEST.json").write_text(json.dumps(manifest))
+    at = fresh()
+    assert at.selectbox[-1].value == "A2"
+    at.segmented_control[0].set_value("Demo images").run()
+    next(b for b in at.button if b.label == "Analyze MRI").click().run()
     assert not at.exception, at.exception
-    assert at.session_state["report"]["report"].mode == "template"
+    assert at.session_state["analysis"][0].mask.shape == (256, 256)
+    next(b for b in at.button if b.label == "Generate Report").click().run()
+    assert not at.exception, at.exception
+    assert at.session_state["report"].mode == "template"
+    at.selectbox[-1].set_value("A5").run()
+    assert "analysis" not in at.session_state and "report" not in at.session_state
+
+
+def test_slice_contract(runs_dir):
+    import io
+
+    import inputs
+    import numpy as np
+    from PIL import Image
+
+    pixels = np.random.default_rng(42).integers(256, size=(256, 256, 3), dtype=np.uint8)
+    for fmt in ["TIFF", "PNG"]:
+        buf = io.BytesIO()
+        Image.fromarray(pixels).save(buf, format=fmt)
+        assert np.array_equal(inputs.read_slice(buf.getvalue()), pixels)
+    for fmt, mode, size in [("TIFF", "L", 256), ("PNG", "RGB", 255), ("JPEG", "RGB", 256)]:
+        buf = io.BytesIO()
+        Image.new(mode, (size, size)).save(buf, format=fmt)
+        with pytest.raises((ValueError, OSError)):
+            inputs.read_slice(buf.getvalue())
+    assert inputs.pdf_preview(b"invalid") is None
+
+
+def test_corrupt_manifest_rejected_before_loading(runs_dir):
+    import services
+
+    (runs_dir / "MANIFEST.json").write_text(json.dumps({"files": {"missing.pt": {}}}))
+    with pytest.raises(ValueError, match="damaged"):
+        services.verified_checkpoint("A2")
+
+
+def test_research_uses_saved_runs_even_without_weights(runs_dir):
+    at = fresh("views/results.py")
+    assert not at.exception
+    summary, contrasts, seeds = [widget.value for widget in at.dataframe]
+    assert len(summary) == 5 and len(contrasts) == 6 and len(seeds) == 15
+    assert set(seeds["Seed"]) == {42, 43, 44}
+    assert summary.iloc[0]["Test"] == "0.8650 ± 0.0198"
+
+
+def test_missing_demos_leave_upload_available(runs_dir, monkeypatch):
+    import services
+
+    def missing():
+        raise ValueError("No slices")
+
+    monkeypatch.setattr(services, "examples", missing)
+    at = fresh()
+    at.segmented_control[0].set_value("Demo images").run()
+    assert not at.exception
+    assert "No local validation" in at.info[0].value
+    assert at.button[0].disabled
+    at.segmented_control[0].set_value("Upload MRI").run()
+    assert at.get("file_uploader")
