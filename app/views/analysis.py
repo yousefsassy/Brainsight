@@ -202,7 +202,7 @@ with right:
             tiles = [
                 ("Original MRI", flair(image)),
                 ("Predicted mask", mask_image(pred.mask)),
-                ("Overlay", overlay(image, pred.mask, color=(28, 239, 211), alpha=0.65)),
+                ("Overlay", overlay(image, pred.mask, color=(228, 122, 255), alpha=0.65)),
             ]
             st.html(
                 '<div class="scans">'

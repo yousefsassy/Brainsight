@@ -56,7 +56,7 @@ with summary:
         y=alt.Y("Model:N", title=None),
         yOffset="Split:N",
         color=alt.Color(
-            "Split:N", scale=alt.Scale(domain=["Validation", "Test"], range=["#92aaff", "#50dcca"])
+            "Split:N", scale=alt.Scale(domain=["Validation", "Test"], range=["#c6a5ff", "#ff9f92"])
         ),
         tooltip=[
             "Model",
@@ -148,7 +148,7 @@ with curves:
                     .encode(
                         x="Epoch:Q",
                         y=alt.Y("Value:Q", title=title, scale=alt.Scale(zero=False)),
-                        color=alt.Color("Series:N", scale=alt.Scale(range=["#53ddcb", "#92aaff"])),
+                        color=alt.Color("Series:N", scale=alt.Scale(range=["#ff9f92", "#c6a5ff"])),
                         tooltip=["Epoch", "Series", alt.Tooltip("Value:Q", format=".4f")],
                     )
                 )

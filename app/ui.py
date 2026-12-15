@@ -21,8 +21,8 @@ CORAL = "#ff6b6b"  # false positive pixels, errors
 VIOLET = "#a78bfa"  # false negative pixels, development checkpoints
 SLATE = "#6f8399"  # input images
 ROSE = "#ef6f8e"  # probability maps
-TEXT, MUTED, DIM = "#e3e9f0", "#8697ab", "#5d6e82"
-LINE, LINE2 = "#1f2c3b", "#2a3a4d"
+TEXT, MUTED, DIM = "#f3ebff", "#baabc9", "#927da4"
+LINE, LINE2 = "#382746", "#51365e"
 SANS = '"Inter", "Segoe UI", system-ui, -apple-system, sans-serif'
 MONO = '"JetBrains Mono", "Cascadia Mono", "SFMono-Regular", Consolas, monospace'
 

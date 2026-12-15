@@ -11,8 +11,8 @@ showSidebarNavigation = false
 
 [theme]
 base = "dark"
-primaryColor = "#19c3b1"
-backgroundColor = "#0b1118"
-secondaryBackgroundColor = "#121b26"
-textColor = "#e3e9f0"
+primaryColor = "#d999e4"
+backgroundColor = "#170f20"
+secondaryBackgroundColor = "#30203e"
+textColor = "#f3ebff"
 font = "sans serif"
